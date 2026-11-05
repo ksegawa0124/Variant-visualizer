@@ -28,8 +28,8 @@ const EXAMPLES: ExampleSet[] = [
     ],
   },
   {
-    label: 'BRCA1 代表的な 3 変異',
-    note: '離れた位置の変異を表で比較（185delAG / C61G / 5382insC）',
+    label: 'BRCA1 代表的な 3 バリアント',
+    note: '離れた位置のバリアントを表で比較（185delAG / C61G / 5382insC）',
     variants: [
       { gene: 'BRCA1', variant: 'c.68_69del' },
       { gene: 'BRCA1', variant: 'c.181T>G' },
@@ -263,7 +263,7 @@ export function VariantForm({ value, onChange, onSubmit, busy }: Props) {
       )}
 
       <p className="form-note">
-        対応する変異型: 置換 (c.76A&gt;T) / 欠失 (c.76del, c.76_78del) / 重複 (c.76dup) / 挿入
+        対応するバリアント型: 置換 (c.76A&gt;T) / 欠失 (c.76del, c.76_78del) / 重複 (c.76dup) / 挿入
         (c.76_77insG) / 欠失挿入 (c.76_78delinsAC) / 逆位 (c.76_78inv)
       </p>
     </form>

@@ -38,7 +38,7 @@ interface Loaded {
   error: string | null;
 }
 
-/** UCSC へのリンクで、変異の前後に足す余白（bp） */
+/** UCSC へのリンクで、バリアントの前後に足す余白（bp） */
 const LINK_PAD = 100;
 
 export function ChromosomeMap({
@@ -219,7 +219,7 @@ export function ChromosomeMap({
       <div className="panel-head">
         <h3>染色体上の位置</h3>
         <span className="field-hint">
-          染色体 → 遺伝子 → 変異の周辺の順に拡大しています。印をクリックするとそのバリアントに切り替わります
+          染色体 → 遺伝子 → バリアントの周辺の順に拡大しています。印をクリックするとそのバリアントに切り替わります
         </span>
       </div>
 
@@ -279,7 +279,7 @@ export function ChromosomeMap({
             .join('、')}{' '}
           は
           {notPlotted.some((e) => !e.genomic)
-            ? 'ゲノム座標を取得できなかった（イントロン内の変異など）か、別の染色体にあるため'
+            ? 'ゲノム座標を取得できなかった（イントロン内のバリアントなど）か、別の染色体にあるため'
             : '別の染色体にあるため'}
           、この図には含めていません。
         </p>
@@ -308,7 +308,7 @@ export function ChromosomeMap({
           target="_blank"
           rel="noopener noreferrer"
         >
-          UCSC Genome Browser でこの変異の周辺を開く ↗
+          UCSC Genome Browser でこのバリアントの周辺を開く ↗
         </a>
         {layout && (
           <>

@@ -140,7 +140,7 @@ const layouts = new Map<string, Promise<GeneLayout | null>>();
 
 /**
  * 参照配列のエクソン構造を取得する。
- * 変異位置を含む狭い範囲だけを問い合わせる。まず小さな Select トラック
+ * バリアント位置を含む狭い範囲だけを問い合わせる。まず小さな Select トラック
  * （MANE などの代表転写産物のみ）を試し、無ければ全 RefSeq トラックを探す。
  */
 export function fetchGeneLayout(

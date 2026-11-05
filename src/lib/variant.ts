@@ -30,9 +30,9 @@ export interface ConsequenceStyle {
 export const CONSEQUENCE_INFO: Record<Consequence, ConsequenceStyle> = {
   no_change: { label: '変化なし', short: 'no change', severity: 'low' },
   synonymous: { label: '同義置換 (silent)', short: 'synonymous', severity: 'low' },
-  missense: { label: 'ミスセンス変異', short: 'missense', severity: 'moderate' },
-  nonsense: { label: 'ナンセンス変異（終止コドン獲得）', short: 'nonsense', severity: 'high' },
-  frameshift: { label: 'フレームシフト変異', short: 'frameshift', severity: 'high' },
+  missense: { label: 'ミスセンスバリアント', short: 'missense', severity: 'moderate' },
+  nonsense: { label: 'ナンセンスバリアント（終止コドン獲得）', short: 'nonsense', severity: 'high' },
+  frameshift: { label: 'フレームシフトバリアント', short: 'frameshift', severity: 'high' },
   inframe_deletion: { label: 'インフレーム欠失', short: 'inframe deletion', severity: 'moderate' },
   inframe_insertion: { label: 'インフレーム挿入', short: 'inframe insertion', severity: 'moderate' },
   inframe_duplication: { label: 'インフレーム重複', short: 'inframe duplication', severity: 'moderate' },
@@ -54,24 +54,24 @@ export interface VariantAnalysis {
   changeIndex: number;
   refBases: string;
   altBases: string;
-  /** 変異後の転写産物全長配列 */
+  /** バリアント適用後の転写産物全長配列 */
   altSequence: string;
-  /** 変異後の CDS 開始位置（1-based, altSequence 上） */
+  /** バリアント適用後の CDS 開始位置（1-based, altSequence 上） */
   altCdsStart: number;
   refCds: string;
   altCds: string;
   /** 参照タンパク質（終止コドンを * として含む） */
   refProtein: string;
-  /** 変異タンパク質（終止コドンに達した場合は末尾が *） */
+  /** バリアント側のタンパク質（終止コドンに達した場合は末尾が *） */
   altProtein: string;
   altHasStop: boolean;
   consequence: Consequence;
   hgvsP: string;
   /** 最初にアミノ酸が変化する位置（1-based）。影響がない場合は null */
   proteinChangeStart: number | null;
-  /** タンパク質配列を算出できたか（イントロン変異などでは false） */
+  /** タンパク質配列を算出できたか（イントロンバリアントなどでは false） */
   proteinComputed: boolean;
-  /** 変異が影響する最初のコドン番号（1-based, CDS 内のとき） */
+  /** バリアントが影響する最初のコドン番号（1-based, CDS 内のとき） */
   codonNumber: number | null;
   exonNumber: number | null;
   description: string;
@@ -252,7 +252,7 @@ function describeProteinChange(
   };
 }
 
-/** 変異型を日本語の一文で説明する */
+/** バリアント型を日本語の一文で説明する */
 function buildDescription(a: Omit<VariantAnalysis, 'description'>): string {
   const info = CONSEQUENCE_INFO[a.consequence];
   const gene = a.transcript.gene;
@@ -503,12 +503,12 @@ export function analyzeVariant(tx: TranscriptRecord, parsed: ParsedVariant): Var
   const lengthDelta = altBases.length - refBases.length;
   const changeEnd = changeIndex + refBases.length; // 0-based, 排他
 
-  // CDS 開始位置の補正（変異が開始コドンより完全に上流にある場合のみずれる）
+  // CDS 開始位置の補正（バリアントが開始コドンより完全に上流にある場合のみずれる）
   const altCdsStart = changeEnd <= tx.cdsStart - 1 ? tx.cdsStart + lengthDelta : tx.cdsStart;
 
   const refCds = seq.slice(tx.cdsStart - 1, tx.cdsEnd);
   const refProtein = translate(refCds);
-  // 変異アレルは CDS 開始から転写産物末端まで翻訳し、最初の終止コドンで打ち切る
+  // バリアントアレルは CDS 開始から転写産物末端まで翻訳し、最初の終止コドンで打ち切る
   const altProtein = translate(altSequence.slice(altCdsStart - 1));
   const altHasStop = altProtein.endsWith('*');
   const altCds = altSequence.slice(altCdsStart - 1, altCdsStart - 1 + altProtein.length * 3);
@@ -519,7 +519,7 @@ export function analyzeVariant(tx: TranscriptRecord, parsed: ParsedVariant): Var
     );
   }
   if (!altHasStop) {
-    notes.push('変異アレルでは転写産物の末端までに終止コドンが現れませんでした。');
+    notes.push('バリアントアレルでは転写産物の末端までに終止コドンが現れませんでした。');
   }
 
   // 領域判定

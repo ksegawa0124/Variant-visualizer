@@ -35,7 +35,7 @@ export interface DnaRow {
   groups: CodonGroup[];
   /** 変化の種類（ハイライトの色分けに使う） */
   changeClass: 'sub' | 'del' | 'ins';
-  /** イントロン内バリアント（変異側の配列を表示できない） */
+  /** イントロン内バリアント（バリアント側の配列を表示できない） */
   intronic: boolean;
 }
 
@@ -44,7 +44,7 @@ export interface DnaView {
   refCells: Cell[];
   refGroups: CodonGroup[];
   /**
-   * 参照側ハイライトの種類。実際に塩基が失われる変異が 1 つでもあれば 'del'
+   * 参照側ハイライトの種類。実際に塩基が失われるバリアントが 1 つでもあれば 'del'
    * （取り消し線つき）、置換・挿入だけなら 'sub'。
    */
   refChangeClass: 'sub' | 'del';
@@ -54,7 +54,7 @@ export interface DnaView {
   markers: number[];
   /** イントロン内などで配列を描けなかったバリアント */
   omitted: VariantAnalysis[];
-  /** 変異位置が離れすぎて 1 画面に収まらない（呼び出し側で注意を促す） */
+  /** バリアント位置が離れすぎて 1 画面に収まらない（呼び出し側で注意を促す） */
   tooWide: boolean;
 }
 
@@ -62,7 +62,7 @@ export interface DnaView {
 const MAX_CELLS = 600;
 
 /**
- * すべての変異位置が 1 つのウィンドウに収まるか。
+ * すべてのバリアント位置が 1 つのウィンドウに収まるか。
  * 収まらない場合は重ね合わせをやめて 1 件ずつ表示する（図を作る前に判定する）。
  */
 export function dnaViewFits(analyses: VariantAnalysis[], flank: number): boolean {
@@ -131,8 +131,8 @@ function isIntronic(a: VariantAnalysis): boolean {
 }
 
 /**
- * 変異位置の前後 flank 塩基を切り出した DNA 比較ビューを作る。
- * 複数バリアントを渡した場合は、すべての変異位置を含む 1 つのウィンドウに揃える
+ * バリアント位置の前後 flank 塩基を切り出した DNA 比較ビューを作る。
+ * 複数バリアントを渡した場合は、すべてのバリアント位置を含む 1 つのウィンドウに揃える
  * （同じ列に同じ参照座標が並ぶため、バリアント同士を直接見比べられる）。
  */
 export function buildDnaView(analyses: VariantAnalysis[], flank: number): DnaView {

@@ -123,7 +123,7 @@ export function OverviewMap({ refs, activeId }: Props) {
               return (
                 <g key={r.id} opacity={dim ? 0.45 : 1}>
                   <text x={PAD - 8} y={y + 13} className="map-side" textAnchor="end" fill={color}>
-                    {multi ? variantTag(r.order) : '変異'}
+                    {multi ? variantTag(r.order) : 'バリアント'}
                   </text>
                   {changeAa === null ? (
                     <rect x={PAD} y={y} width={px(altAaLen) - PAD} height={18} rx={3} className="map-prot-ref" />

@@ -1,6 +1,6 @@
 /**
  * HGVS c. 記法（コーディングDNA参照配列）のパーサ。
- * 対応する変異型: substitution / deletion / duplication / insertion / delins / inversion / identity
+ * 対応するバリアント型: substitution / deletion / duplication / insertion / delins / inversion / identity
  */
 
 export type CRegion = 'utr5' | 'cds' | 'utr3';
@@ -156,8 +156,8 @@ export function parseHgvsC(input: string): ParsedVariant {
       throw new HgvsError('置換 (>) は 1 塩基の位置のみ指定できます。範囲指定には delins を使用してください。');
     }
     const ref = assertBases(sub[1], '参照塩基');
-    const alt = assertBases(sub[2], '変異塩基');
-    if (ref === alt) throw new HgvsError('参照塩基と変異塩基が同一です。');
+    const alt = assertBases(sub[2], '置換後の塩基');
+    if (ref === alt) throw new HgvsError('参照塩基と置換後の塩基が同一です。');
     return build('substitution', `${ref}>${alt}`, { ref, alt });
   }
 
@@ -209,7 +209,7 @@ export function parseHgvsC(input: string): ParsedVariant {
   }
 
   throw new HgvsError(
-    `変異の記載 "${body || '(なし)'}" を解釈できません。` +
+    `バリアントの記載 "${body || '(なし)'}" を解釈できません。` +
       ' 対応形式: c.76A>T, c.76del, c.76_78del, c.76dup, c.76_77insG, c.76_78delinsAC, c.76_78inv',
   );
 }

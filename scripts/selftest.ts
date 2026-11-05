@@ -73,7 +73,7 @@ async function main(): Promise<void> {
       if (wantP) check('HGVS.p', a.hgvsP, wantP);
       else console.log(`  info  HGVS.p = ${a.hgvsP}`);
       check(
-        '変異配列長',
+        'バリアント配列長',
         a.altSequence.length,
         tx.sequence.length - a.refBases.length + a.altBases.length,
       );
@@ -89,7 +89,7 @@ async function main(): Promise<void> {
   const errorCases = [
     'c.68C>T', // 参照塩基の不一致
     'c.99999A>T', // 範囲外
-    'c.68', // 変異記載なし
+    'c.68', // バリアント記載なし
     'g.43124096A>T', // 未対応の座標系
     'c.0A>T', // 存在しない位置
     'c.68insA', // 挿入は 2 位置指定が必要

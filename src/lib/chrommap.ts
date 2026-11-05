@@ -4,7 +4,7 @@
  * 上から順に、拡大していく 3 段構成になっている。
  *   1. 染色体 … バンド付きのイディオグラム。遺伝子の位置を枠で囲む
  *   2. 遺伝子領域 … 転写産物全体のエクソン・イントロン構造とバリアント位置
- *   3. 変異の周辺 … 選択中のバリアント付近を数百 bp 幅まで拡大
+ *   3. バリアントの周辺 … 選択中のバリアント付近を数百 bp 幅まで拡大
  *
  * 画面（CSS 変数でテーマに追従）と PNG 書き出し（固定の配色）の両方が
  * 同じ関数を通るので、2 つの見た目が食い違うことはない。
@@ -86,9 +86,9 @@ export const GAP = 24;
 const CHIP_H = 15;
 export const FONT = "'Helvetica Neue', Arial, 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif";
 
-/** 近くのバリアントをまとめて「変異の周辺」の窓に入れる距離 */
+/** 近くのバリアントをまとめて「バリアントの周辺」の窓に入れる距離 */
 const CLUSTER_BP = 2000;
-/** 「変異の周辺」の最小幅（bp） */
+/** 「バリアントの周辺」の最小幅（bp） */
 const MIN_LOCAL_BP = 240;
 
 const STAIN: Record<string, string> = {
@@ -490,7 +490,7 @@ export function drawIdeogram(
   return { height: HEIGHT, boxX1, boxX2, barBottom: barY + barH + 4 };
 }
 
-/** 遺伝子領域・変異の周辺で共通の描き方 */
+/** 遺伝子領域・バリアントの周辺で共通の描き方 */
 function drawZoomTrack(
   out: string[],
   model: MapModel,
@@ -615,7 +615,7 @@ export function renderChromosomeMap(model: MapModel, options: MapOptions): Rende
         y,
         lo: lo3,
         hi: hi3,
-        title: '変異の周辺',
+        title: 'バリアントの周辺',
         sub: `${near.length > 1 ? `${near.length} 件のバリアント` : '選択中のバリアント'}`,
         variants: near,
         chipText: (v) => (v.tag ? `${v.tag} ${v.label}` : v.label),

@@ -137,7 +137,7 @@ function drawTitle(l: Layout, title: string, subtitle: string): void {
   l.y += 16;
 }
 
-/** 複数バリアントの凡例行（色チップ + HGVS.c + 変異型 + HGVS.p） */
+/** 複数バリアントの凡例行（色チップ + HGVS.c + バリアント型 + HGVS.p） */
 function drawVariantLines(l: Layout, items: AnalysisRef[]): void {
   if (items.length < 2) return;
   const { ctx } = l;
@@ -504,7 +504,7 @@ export function renderProteinComparison(
       const x = x0 + i * cellW;
       const aa = seq[pos];
       if (aa === undefined) {
-        // 変異側で失われた（または参照に存在しない）位置は斜線で示す
+        // バリアント側で失われた（または参照に存在しない）位置は斜線で示す
         ctx.strokeStyle = C.border;
         ctx.lineWidth = 1;
         for (let d = 0; d < cellW + cellH; d += 5) {
@@ -595,7 +595,7 @@ const TABLE_COLS: Column[] = [
   { key: 'gene', label: '遺伝子', w: 80 },
   { key: 'accession', label: '参照配列', w: 112, mono: true },
   { key: 'hgvsC', label: 'HGVS.c', w: 150, mono: true },
-  { key: 'consequence', label: '変異型', w: 152 },
+  { key: 'consequence', label: 'バリアント型', w: 176 },
   { key: 'hgvsP', label: 'HGVS.p', w: 158, mono: true },
   { key: 'location', label: '位置', w: 152 },
   { key: 'protein', label: 'タンパク質長', w: 142 },

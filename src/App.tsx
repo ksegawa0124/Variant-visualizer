@@ -333,13 +333,13 @@ export default function App() {
           <h1>Genome Variant Visualizer</h1>
           <p>
             遺伝子バリアント（HGVS.c）と参照配列を比較し、DNA・アミノ酸配列の変化を可視化します。
-            複数のバリアントを並べて比較できるほか、CNV（コピー数変異）の染色体上の位置と範囲内の遺伝子も図示できます。
+            複数のバリアントを並べて比較できるほか、CNV（コピー数バリアント）の染色体上の位置と範囲内の遺伝子も図示できます。
           </p>
         </div>
       </header>
 
       <main>
-        <div className="mode-tabs" role="tablist" aria-label="入力する変異の種類">
+        <div className="mode-tabs" role="tablist" aria-label="入力するバリアントの種類">
           {(
             [
               ['variant', 'バリアント', 'HGVS.c 記法（置換・欠失・挿入など）'],

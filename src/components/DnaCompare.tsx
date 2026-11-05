@@ -22,7 +22,7 @@ export function DnaCompare({ refs, activeId, canOverlay }: Props) {
   const [overlay, setOverlay] = useState(true);
 
   const multi = refs.length > 1;
-  // 変異位置が離れすぎている場合は、重ねても読めないので自動的に 1 件表示へ戻す
+  // バリアント位置が離れすぎている場合は、重ねても読めないので自動的に 1 件表示へ戻す
   const fits = useMemo(
     () => dnaViewFits(refs.map((r) => r.analysis), flank),
     [refs, flank],
@@ -209,20 +209,20 @@ export function DnaCompare({ refs, activeId, canOverlay }: Props) {
       {view.omitted.length > 0 && (
         <p className="hint">
           {view.omitted.map((a) => a.parsed.normalized).join('、')}{' '}
-          はイントロン内の変異です。イントロンの塩基は転写産物 (mRNA)
-          に含まれないため、変異側の配列は表示できません。
+          はイントロン内のバリアントです。イントロンの塩基は転写産物 (mRNA)
+          に含まれないため、バリアント側の配列は表示できません。
         </p>
       )}
       {forcedSingle && (
         <p className="hint warn">
-          変異位置が {'±'}
+          バリアント位置が {'±'}
           {flank} bp の表示範囲に収まらないため、選択中の 1
           件だけを表示しています。上の比較表で行を選ぶと切り替わります。
         </p>
       )}
       <p className="hint">
         コドン枠は各配列の開始コドンを基準に描いています。塩基数が 3
-        の倍数でない変化では、変異側のコドン枠が参照側からずれて表示されます（フレームシフト）。
+        の倍数でない変化では、バリアント側のコドン枠が参照側からずれて表示されます（フレームシフト）。
       </p>
 
       <ExportButtons

@@ -135,7 +135,7 @@ export interface GenomicMapping {
   /** 1-based のゲノム開始位置 */
   position: number;
   /**
-   * 変異が占めるゲノム上の区間（1-based・両端を含む）。図示に使う。
+   * バリアントが占めるゲノム上の区間（1-based・両端を含む）。図示に使う。
    * 挿入は挿入部位を挟む 2 塩基（g.A_B ins…）の区間になる。
    */
   start: number;
