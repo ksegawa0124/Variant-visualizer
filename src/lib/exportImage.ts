@@ -504,7 +504,7 @@ export function renderProteinComparison(
       const x = x0 + i * cellW;
       const aa = seq[pos];
       if (aa === undefined) {
-        // バリアント側で失われた（または参照に存在しない）位置は斜線で示す
+        // 変化した配列で失われた（または参照に存在しない）位置は斜線で示す
         ctx.strokeStyle = C.border;
         ctx.lineWidth = 1;
         for (let d = 0; d < cellW + cellH; d += 5) {

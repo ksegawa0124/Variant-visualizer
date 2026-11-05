@@ -210,7 +210,7 @@ export function DnaCompare({ refs, activeId, canOverlay }: Props) {
         <p className="hint">
           {view.omitted.map((a) => a.parsed.normalized).join('、')}{' '}
           はイントロン内のバリアントです。イントロンの塩基は転写産物 (mRNA)
-          に含まれないため、バリアント側の配列は表示できません。
+          に含まれないため、変化した配列は表示できません。
         </p>
       )}
       {forcedSingle && (
@@ -222,7 +222,7 @@ export function DnaCompare({ refs, activeId, canOverlay }: Props) {
       )}
       <p className="hint">
         コドン枠は各配列の開始コドンを基準に描いています。塩基数が 3
-        の倍数でない変化では、バリアント側のコドン枠が参照側からずれて表示されます（フレームシフト）。
+        の倍数でない変化では、変化した配列のコドン枠が参照側からずれて表示されます（フレームシフト）。
       </p>
 
       <ExportButtons

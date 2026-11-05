@@ -35,7 +35,7 @@ export interface DnaRow {
   groups: CodonGroup[];
   /** 変化の種類（ハイライトの色分けに使う） */
   changeClass: 'sub' | 'del' | 'ins';
-  /** イントロン内バリアント（バリアント側の配列を表示できない） */
+  /** イントロン内バリアント（変化した配列を表示できない） */
   intronic: boolean;
 }
 

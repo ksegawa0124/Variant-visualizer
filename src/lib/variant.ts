@@ -54,15 +54,15 @@ export interface VariantAnalysis {
   changeIndex: number;
   refBases: string;
   altBases: string;
-  /** バリアント適用後の転写産物全長配列 */
+  /** 変化した転写産物の全長配列 */
   altSequence: string;
-  /** バリアント適用後の CDS 開始位置（1-based, altSequence 上） */
+  /** 変化した配列での CDS 開始位置（1-based, altSequence 上） */
   altCdsStart: number;
   refCds: string;
   altCds: string;
   /** 参照タンパク質（終止コドンを * として含む） */
   refProtein: string;
-  /** バリアント側のタンパク質（終止コドンに達した場合は末尾が *） */
+  /** アミノ酸配列が変化したタンパク質（終止コドンに達した場合は末尾が *） */
   altProtein: string;
   altHasStop: boolean;
   consequence: Consequence;
