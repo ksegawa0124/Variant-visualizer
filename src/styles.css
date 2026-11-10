@@ -153,6 +153,47 @@ body {
   padding: 0.15rem 0.3rem;
 }
 
+/* 図の文字サイズ（小・中・大） */
+.size-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.75rem;
+  margin: -0.25rem 0 0.75rem;
+  font-size: 0.85rem;
+}
+
+.size-switch [role='radiogroup'] {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.size-switch button {
+  min-width: 2.6rem;
+  padding: 0.25rem 0.7rem;
+  background: var(--surface);
+  color: var(--text);
+  border: none;
+  font: inherit;
+  cursor: pointer;
+}
+
+.size-switch button + button {
+  border-left: 1px solid var(--border);
+}
+
+.size-switch button:hover {
+  background: var(--surface-2);
+}
+
+.size-switch button.on {
+  background: var(--accent);
+  color: #ffffff;
+  font-weight: 700;
+}
+
 .checkbox input {
   margin: 0;
 }

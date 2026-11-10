@@ -84,6 +84,7 @@ const RIGHT = 16;
 export const CW = W - LEFT - RIGHT;
 export const GAP = 24;
 const CHIP_H = 15;
+const FOCUS_LABEL_SIZE = 10.5;
 export const FONT = "'Helvetica Neue', Arial, 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif";
 
 /** 近くのバリアントをまとめて「バリアントの周辺」の窓に入れる距離 */
@@ -376,11 +377,19 @@ export function drawIdeogram(
   focus: { lo: number; hi: number } | null,
   /** 染色体の上に色を重ねて強調する範囲（CNV など） */
   highlight?: { lo: number; hi: number; color: string },
+  /** 枠の上に出すバンド名の文字サイズ */
+  focusLabelSize = FOCUS_LABEL_SIZE,
 ): { height: number; boxX1: number; boxX2: number; barBottom: number } {
-  const HEIGHT = 62;
+  // バンド名を大きくするときは、見出しの行と重ならないよう染色体を下げる
+  const labelLift = 17 + (focusLabelSize - FOCUS_LABEL_SIZE) * 0.2;
+  const shift =
+    focus && focusLabelSize > FOCUS_LABEL_SIZE
+      ? Math.max(0, Math.ceil(17 + labelLift + focusLabelSize * 0.75 - 30))
+      : 0;
+  const HEIGHT = 62 + shift;
   const { chromosome: chr, variants, activeId } = model;
   const x = makeScale(0, chr.length);
-  const barY = y + 30;
+  const barY = y + 30 + shift;
   const barH = 20;
   const mid = barY + barH / 2;
   const r = barH / 2;
@@ -469,10 +478,13 @@ export function drawIdeogram(
       `<rect x="${n1(boxX1)}" y="${barY - 4}" width="${n1(boxX2 - boxX1)}" height="${barH + 8}" style="fill:${theme.text};stroke:${theme.text};stroke-width:1.5" fill-opacity="0.12"/>`,
     );
     const label = cytobandLabel(chr, focus.lo, focus.hi);
-    const lw = label.length * 6.4;
-    // 右上の染色体名と重ならない範囲に収める
-    const lx = Math.min(x1 - 130, Math.max(x0 + lw / 2, (boxX1 + boxX2) / 2));
-    out.push(text(lx, barY - 17, label, theme.text, 10.5, 'text-anchor="middle" font-weight="700"'));
+    const lw = label.length * focusLabelSize * 0.61;
+    // 右上の染色体名と重ならない範囲に収める（下げた場合は同じ行にないので右端まで使える）
+    const right = shift > 0 ? x1 - lw / 2 : x1 - 130;
+    const lx = Math.min(right, Math.max(x0 + lw / 2, (boxX1 + boxX2) / 2));
+    out.push(
+      text(lx, barY - labelLift, label, theme.text, focusLabelSize, 'text-anchor="middle" font-weight="700"'),
+    );
   }
 
   // 染色体上のバリアント位置（▼）

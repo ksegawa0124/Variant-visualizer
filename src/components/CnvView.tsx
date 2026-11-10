@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useId, useMemo, useState } from 'react';
 import {
   allGenesToTsv,
   CNV_INFO,
@@ -10,7 +10,7 @@ import {
   type CnvResult,
 } from '../lib/cnv';
 import { cytobandLabel, formatRange, formatSpan, PRINT_THEME, SCREEN_THEME } from '../lib/chrommap';
-import { renderCnvMap } from '../lib/cnvmap';
+import { CNV_FONT_SIZES, renderCnvMap, type CnvFontSize } from '../lib/cnvmap';
 import { downloadText } from '../lib/download';
 import { svgToCanvas } from '../lib/svgRaster';
 import { ucscBrowserUrl } from '../lib/ucsc';
@@ -113,8 +113,13 @@ export function CnvDetails({ result, assemblyLabel, no }: Props) {
   const { region, chromosome, window: win, assembly } = result;
   const info = CNV_INFO[region.type];
   const { inside, model } = useCnvModel(result);
+  const [fontSize, setFontSize] = useState<CnvFontSize>('small');
+  const fontLabelId = useId();
 
-  const screen = useMemo(() => renderCnvMap(model, { theme: SCREEN_THEME }), [model]);
+  const screen = useMemo(
+    () => renderCnvMap(model, { theme: SCREEN_THEME, fontSize }),
+    [model, fontSize],
+  );
   const rows = useMemo(
     () =>
       [...inside].sort(
@@ -132,6 +137,7 @@ export function CnvDetails({ result, assemblyLabel, no }: Props) {
   const exportMap = () => {
     const out = renderCnvMap(model, {
       theme: PRINT_THEME,
+      fontSize,
       legend: true,
       header: {
         title: `CNV の位置と周辺の遺伝子 — ${info.label}`,
@@ -149,6 +155,26 @@ export function CnvDetails({ result, assemblyLabel, no }: Props) {
           <span className="field-hint">
             染色体 → CNV の範囲（前後 5% を含む）の順に拡大しています
           </span>
+        </div>
+
+        <div className="size-switch">
+          <span id={fontLabelId}>図の文字サイズ</span>
+          <div role="radiogroup" aria-labelledby={fontLabelId}>
+            {CNV_FONT_SIZES.map((f) => (
+              <button
+                key={f.key}
+                type="button"
+                role="radio"
+                aria-checked={fontSize === f.key}
+                className={fontSize === f.key ? 'on' : undefined}
+                onClick={() => setFontSize(f.key)}
+                title={f.scale === 1 ? '標準の大きさ' : `標準の ${f.scale} 倍`}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+          <span className="field-hint">遺伝子名・CNV の種類とサイズ・座標・バンド名に適用（PNG にも反映）</span>
         </div>
 
         {/* 図は自前の SVG 文字列。内容は入力した座標と、エスケープ済みの遺伝子名だけ */}

@@ -46,12 +46,28 @@ export interface CnvMapModel {
   genesFailed?: boolean;
 }
 
+/** 図中の文字の大きさ。小が既定で、1 段階ごとに 2 倍 */
+export type CnvFontSize = 'small' | 'medium' | 'large';
+
+export const CNV_FONT_SIZES: { key: CnvFontSize; label: string; scale: number }[] = [
+  { key: 'small', label: '小', scale: 1 },
+  { key: 'medium', label: '中', scale: 2 },
+  { key: 'large', label: '大', scale: 4 },
+];
+
+export interface CnvMapOptions extends MapOptions {
+  /** CNV 周辺の文字（種類・サイズ、座標、遺伝子名）と染色体上のバンド名の大きさ */
+  fontSize?: CnvFontSize;
+}
+
 /** ラベル付きで並べる段数の上限。超えた遺伝子はラベルなしで詰める */
 const MAX_LABEL_LANES = 10;
 /** ラベルなしも含めた段数の上限。超えた遺伝子は省略する */
 const MAX_LANES = 36;
-const LANE_H_LABEL = 30;
 const LANE_H_PLAIN = 16;
+
+/** 「小」での文字サイズ。拡大率を掛けて使う */
+const BASE = { band: 10.5, bar: 11, coord: 9.5, gene: 10, note: 10.5, omitted: 9.5 };
 
 interface Placed {
   hit: GeneHit;
@@ -61,7 +77,12 @@ interface Placed {
   label: { x: number; w: number } | null;
 }
 
-const labelWidth = (name: string) => name.length * 5.7 + 4;
+/** 太字の遺伝子名のおおよその幅（大文字は広く、数字・小文字は狭い） */
+function labelWidth(name: string, size: number): number {
+  let em = 0;
+  for (const ch of name) em += /[A-Z]/.test(ch) ? 0.72 : /[0-9]/.test(ch) ? 0.56 : 0.58;
+  return em * size + 4;
+}
 
 /** 遺伝子を段に振り分ける。CNV に関わる遺伝子を優先してラベルを付ける */
 function packGenes(
@@ -69,6 +90,7 @@ function packGenes(
   x: Scale,
   lo: number,
   hi: number,
+  labelSize: number,
 ): { placed: Placed[]; laneCount: number; hasLabel: boolean[]; omitted: number } {
   const visible = hits.filter((h) => h.gene.txEnd > lo && h.gene.txStart < hi);
   const ordered = [...visible].sort(
@@ -96,11 +118,12 @@ function packGenes(
       x2 = Math.min(LEFT + CW, x1 + 3);
       x1 = x2 - 3;
     }
-    const lw = labelWidth(g.gene || g.accession);
+    const lw = labelWidth(g.gene || g.accession, labelSize);
     const lx = Math.min(LEFT + CW - lw / 2, Math.max(LEFT + lw / 2, (x1 + x2) / 2));
     // ラベルの左右に余白を持たせ、隣の遺伝子名とくっつかないようにする
-    const fa = Math.min(x1, lx - lw / 2 - 3);
-    const fb = Math.max(x2, lx + lw / 2 + 3);
+    const pad = 3 * (labelSize / 10);
+    const fa = Math.min(x1, lx - lw / 2 - pad);
+    const fb = Math.max(x2, lx + lw / 2 + pad);
 
     let lane = -1;
     let label: Placed['label'] = null;
@@ -194,11 +217,24 @@ function drawGeneGlyph(
   out.push('</g>');
 }
 
-export function renderCnvMap(model: CnvMapModel, options: MapOptions): RenderedMap {
+export function renderCnvMap(model: CnvMapModel, options: CnvMapOptions): RenderedMap {
   const { theme } = options;
   const { chromosome, region, window: win, hits, genesFailed } = model;
   const info = CNV_INFO[region.type];
   const len = region.end - region.start;
+
+  const scale = CNV_FONT_SIZES.find((f) => f.key === (options.fontSize ?? 'small'))?.scale ?? 1;
+  // 長い日本語の注記は、大きくしすぎると図の幅に収まらないので 2 倍で止める
+  const noteScale = Math.min(scale, 2);
+  const fs = {
+    band: BASE.band * scale,
+    bar: BASE.bar * scale,
+    coord: BASE.coord * scale,
+    gene: BASE.gene * scale,
+    note: BASE.note * noteScale,
+    omitted: BASE.omitted * noteScale,
+  };
+  const laneHLabel = 16 + fs.gene * 1.4;
 
   const body: string[] = [];
   let y = options.header ? 62 : 6;
@@ -221,11 +257,15 @@ export function renderCnvMap(model: CnvMapModel, options: MapOptions): RenderedM
       },
     ],
   };
-  const ideo = drawIdeogram(body, ideoModel, y, theme, { lo: region.start, hi: region.end }, {
-    lo: region.start,
-    hi: region.end,
-    color: info.color,
-  });
+  const ideo = drawIdeogram(
+    body,
+    ideoModel,
+    y,
+    theme,
+    { lo: region.start, hi: region.end },
+    { lo: region.start, hi: region.end, color: info.color },
+    fs.band,
+  );
   y += ideo.height + GAP;
 
   // ---- 2 段目: CNV 周辺
@@ -247,19 +287,21 @@ export function renderCnvMap(model: CnvMapModel, options: MapOptions): RenderedM
 
   // CNV の帯（遺伝子の背面に敷くので、高さが決まってから挿入する）
   const barY = rulerY + 10;
-  const barH = 16;
-  const coordY = barY + barH + 11;
-  const genesTop = coordY + 12;
+  // 白抜きの文字が収まる高さにする
+  const barH = Math.max(16, Math.round(fs.bar + 5));
+  const coordY = barY + barH + 1.5 + fs.coord;
+  const genesTop = coordY + 2.5 + fs.coord;
 
-  const pack = packGenes(hits, x, win.lo, win.hi);
+  const pack = packGenes(hits, x, win.lo, win.hi, fs.gene);
   const laneTop: number[] = [];
   let cursor = genesTop;
   for (let k = 0; k < pack.laneCount; k += 1) {
     laneTop.push(cursor);
-    cursor += pack.hasLabel[k] ? LANE_H_LABEL : LANE_H_PLAIN;
+    cursor += pack.hasLabel[k] ? laneHLabel : LANE_H_PLAIN;
   }
   let bottom = cursor + 4;
-  if (pack.omitted > 0) bottom += 14;
+  if (pack.placed.length === 0) bottom = Math.max(bottom, genesTop + fs.note * 1.6 + 4);
+  if (pack.omitted > 0) bottom += 4.5 + fs.omitted;
 
   ruler(body, x, win.lo, win.hi, rulerY, theme);
 
@@ -281,28 +323,30 @@ export function renderCnvMap(model: CnvMapModel, options: MapOptions): RenderedM
   );
   body.push('</g>');
   const barText = `${info.label}　${formatSpan(len)}`;
-  const barTextW = barText.length * 6.4 + 12;
+  const barTextW = barText.length * fs.bar * 0.58 + 12;
+  const barTextY = barY + barH / 2 + fs.bar * 0.32;
   if (cx2 - cx1 >= barTextW) {
     body.push(
-      text((cx1 + cx2) / 2, barY + 11.5, barText, '#ffffff', 11, 'text-anchor="middle" font-weight="700"'),
+      text((cx1 + cx2) / 2, barTextY, barText, '#ffffff', fs.bar, 'text-anchor="middle" font-weight="700"'),
     );
   } else if (cx2 + 8 + barTextW <= LEFT + CW) {
-    body.push(text(cx2 + 6, barY + 11.5, barText, info.color, 11, 'font-weight="700"'));
+    body.push(text(cx2 + 6, barTextY, barText, info.color, fs.bar, 'font-weight="700"'));
   } else {
-    body.push(text(cx1 - 6, barY + 11.5, barText, info.color, 11, 'text-anchor="end" font-weight="700"'));
+    body.push(text(cx1 - 6, barTextY, barText, info.color, fs.bar, 'text-anchor="end" font-weight="700"'));
   }
 
   // ブレークポイントの座標（幅が足りれば両端に、狭ければ中央に範囲をまとめて）
-  if (cx2 - cx1 >= 230) {
-    body.push(text(cx1, coordY, commas(region.start + 1), theme.text, 9.5, 'font-weight="700"'));
-    body.push(
-      text(cx2, coordY, commas(region.end), theme.text, 9.5, 'text-anchor="end" font-weight="700"'),
-    );
+  const startText = commas(region.start + 1);
+  const endText = commas(region.end);
+  const pairW = (startText.length + endText.length) * fs.coord * 0.57 + 40;
+  if (cx2 - cx1 >= Math.max(230, pairW)) {
+    body.push(text(cx1, coordY, startText, theme.text, fs.coord, 'font-weight="700"'));
+    body.push(text(cx2, coordY, endText, theme.text, fs.coord, 'text-anchor="end" font-weight="700"'));
   } else {
     const label = formatRange(region.chrom, region.start, region.end);
-    const lw = label.length * 5.4;
+    const lw = label.length * fs.coord * 0.57;
     const lx = Math.min(LEFT + CW - lw / 2, Math.max(LEFT + lw / 2, (cx1 + cx2) / 2));
-    body.push(text(lx, coordY, label, theme.text, 9.5, 'text-anchor="middle" font-weight="700"'));
+    body.push(text(lx, coordY, label, theme.text, fs.coord, 'text-anchor="middle" font-weight="700"'));
   }
 
   // 遺伝子
@@ -314,7 +358,14 @@ export function renderCnvMap(model: CnvMapModel, options: MapOptions): RenderedM
       const name = p.hit.gene.gene || p.hit.gene.accession;
       const weight = p.hit.relation === 'outside' ? '' : ' font-weight="700"';
       body.push(
-        text(p.label.x, cy + 18, name, p.hit.relation === 'outside' ? theme.muted : theme.text, 10, `text-anchor="middle"${weight}`),
+        text(
+          p.label.x,
+          cy + 8 + fs.gene,
+          name,
+          p.hit.relation === 'outside' ? theme.muted : theme.text,
+          fs.gene,
+          `text-anchor="middle"${weight}`,
+        ),
       );
     }
   }
@@ -322,17 +373,23 @@ export function renderCnvMap(model: CnvMapModel, options: MapOptions): RenderedM
     body.push(
       text(
         LEFT + CW / 2,
-        genesTop + 12,
+        genesTop + 1.5 + fs.note,
         genesFailed ? '遺伝子の情報を取得できませんでした' : '表示範囲に遺伝子（RefSeq Select）はありません',
         theme.muted,
-        10.5,
+        fs.note,
         'text-anchor="middle"',
       ),
     );
   }
   if (pack.omitted > 0) {
     body.push(
-      text(LEFT, bottom - 2, `ほか ${pack.omitted} 遺伝子は混み合うため図では省略しています（一覧を参照）`, theme.muted, 9.5),
+      text(
+        LEFT,
+        bottom - 2,
+        `ほか ${pack.omitted} 遺伝子は混み合うため図では省略しています（一覧を参照）`,
+        theme.muted,
+        fs.omitted,
+      ),
     );
   }
   y = bottom + 10;
