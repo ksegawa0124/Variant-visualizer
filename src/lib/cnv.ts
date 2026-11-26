@@ -7,6 +7,7 @@
 
 import type { Assembly } from './ncbi';
 import type { Chromosome, GeneLayout } from './ucsc';
+import { clingenDosage, scoreLabel } from './clingen';
 
 export type CnvType = 'loss' | 'gain';
 
@@ -247,9 +248,9 @@ const TSV_HEADER = [
   '染色体',
   '開始(1-based)',
   '終了',
-  '鎖',
   '種類',
-  'CNVとの関係',
+  'HI score',
+  'TS score',
   '重なり(bp)',
   '重なるエクソン',
 ];
@@ -257,18 +258,21 @@ const TSV_HEADER = [
 function geneRows(hits: GeneHit[]): Array<Array<string | number>> {
   return hits
     .filter((h) => h.relation !== 'outside')
-    .map((h) => [
-      h.gene.gene,
-      h.gene.accession,
-      h.gene.chrom,
-      h.gene.txStart + 1,
-      h.gene.txEnd,
-      h.gene.strand,
-      h.coding ? 'タンパク質コード' : '非コード',
-      RELATION_LABEL[h.relation],
-      h.overlap,
-      exonText(h),
-    ]);
+    .map((h) => {
+      const d = h.gene.gene ? clingenDosage(h.gene.gene) : undefined;
+      return [
+        h.gene.gene,
+        h.gene.accession,
+        h.gene.chrom,
+        h.gene.txStart + 1,
+        h.gene.txEnd,
+        h.coding ? 'タンパク質コード' : '非コード',
+        scoreLabel(d?.hi),
+        scoreLabel(d?.ts),
+        h.overlap,
+        exonText(h),
+      ];
+    });
 }
 
 /** 範囲に含まれる遺伝子の一覧をタブ区切りテキストにする（表計算ソフトに貼り付けられる） */

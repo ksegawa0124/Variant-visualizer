@@ -1531,15 +1531,24 @@ p.hint.panel {
   text-decoration: underline;
 }
 
-.rel {
-  font-size: 0.76rem;
+.gene-table td.dosage {
+  font-family: var(--mono);
+  text-align: center;
+  white-space: nowrap;
 }
 
-.rel-left,
-.rel-right,
-.rel-spans {
+.gene-table td.dosage-3 {
+  font-weight: 700;
+  color: var(--high);
+}
+
+.gene-table td.dosage-2 {
   font-weight: 700;
   color: var(--moderate);
+}
+
+.gene-table td.dosage-none {
+  color: var(--muted);
 }
 
 /* 複数 CNV の結果: 1 件ごとに概要・図・遺伝子一覧をひとまとまりにして並べる */

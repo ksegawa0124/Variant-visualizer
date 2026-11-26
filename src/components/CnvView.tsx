@@ -5,13 +5,18 @@ import {
   classifyGenes,
   exonText,
   genesToTsv,
-  RELATION_LABEL,
   type CnvEntryResult,
   type CnvResult,
 } from '../lib/cnv';
 import { cytobandLabel, formatRange, formatSpan, PRINT_THEME, SCREEN_THEME } from '../lib/chrommap';
 import { CNV_FONT_SIZES, renderCnvMap, type CnvFontSize } from '../lib/cnvmap';
-import { clingenDosageUrl } from '../lib/clingen';
+import {
+  CLINGEN_DATE,
+  clingenDosage,
+  clingenDosageUrl,
+  DOSAGE_SCORE_TEXT,
+  scoreLabel,
+} from '../lib/clingen';
 import { downloadText } from '../lib/download';
 import { svgToCanvas } from '../lib/svgRaster';
 import { ucscBrowserUrl } from '../lib/ucsc';
@@ -28,6 +33,21 @@ interface Props {
 function chromosomeName(chrom: string): string {
   const n = chrom.replace(/^chr/, '');
   return /^\d+$/.test(n) ? `${n} 番染色体` : `${n} 染色体`;
+}
+
+/** ClinGen の HI / TS スコアのセル。説明はツールチップで示す */
+function ScoreCell({ score }: { score: string | null | undefined }) {
+  const title =
+    score === undefined
+      ? 'ClinGen Dosage Sensitivity の一覧にない遺伝子'
+      : score === null
+        ? 'Not yet evaluated'
+        : (DOSAGE_SCORE_TEXT[score] ?? '');
+  return (
+    <td className={`dosage dosage-${score ?? 'none'}`} title={title || undefined}>
+      {scoreLabel(score)}
+    </td>
+  );
 }
 
 const RELATION_ORDER = { contained: 0, left: 1, spans: 1, right: 1, outside: 2 } as const;
@@ -245,56 +265,64 @@ export function CnvDetails({ result, assemblyLabel, no }: Props) {
                       <th>遺伝子</th>
                       <th>参照配列</th>
                       <th>位置</th>
-                      <th>鎖</th>
                       <th>種類</th>
-                      <th>CNV との関係</th>
+                      <th title="Haploinsufficiency score（ClinGen）">HI score</th>
+                      <th title="Triplosensitivity score（ClinGen）">TS score</th>
                       <th>重なるエクソン</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((h) => (
-                      <tr key={h.gene.accession}>
-                        <td className="strong">
-                          {h.gene.gene ? (
-                            <a
-                              href={clingenDosageUrl(h.gene.gene)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title="ClinGen Dosage Sensitivity で開く"
-                            >
-                              {h.gene.gene}
-                            </a>
-                          ) : (
-                            <a
-                              href={ucscBrowserUrl(
-                                assembly,
-                                h.gene.chrom,
-                                h.gene.txStart + 1,
-                                h.gene.txEnd,
-                              )}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title="UCSC Genome Browser で開く"
-                            >
-                              {h.gene.accession}
-                            </a>
-                          )}
-                        </td>
-                        <td className="mono small">{h.gene.accession}</td>
-                        <td className="mono small">
-                          {formatRange(h.gene.chrom, h.gene.txStart, h.gene.txEnd)}
-                        </td>
-                        <td>{h.gene.strand === '+' ? '＋' : '－'}</td>
-                        <td>{h.coding ? 'タンパク質コード' : '非コード'}</td>
-                        <td>
-                          <span className={`rel rel-${h.relation}`}>{RELATION_LABEL[h.relation]}</span>
-                        </td>
-                        <td className="small">{exonText(h)}</td>
-                      </tr>
-                    ))}
+                    {rows.map((h) => {
+                      const dosage = h.gene.gene ? clingenDosage(h.gene.gene) : undefined;
+                      return (
+                        <tr key={h.gene.accession}>
+                          <td className="strong">
+                            {h.gene.gene ? (
+                              <a
+                                href={clingenDosageUrl(h.gene.gene)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="ClinGen Dosage Sensitivity で開く"
+                              >
+                                {h.gene.gene}
+                              </a>
+                            ) : (
+                              <a
+                                href={ucscBrowserUrl(
+                                  assembly,
+                                  h.gene.chrom,
+                                  h.gene.txStart + 1,
+                                  h.gene.txEnd,
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="UCSC Genome Browser で開く"
+                              >
+                                {h.gene.accession}
+                              </a>
+                            )}
+                          </td>
+                          <td className="mono small">{h.gene.accession}</td>
+                          <td className="mono small">
+                            {formatRange(h.gene.chrom, h.gene.txStart, h.gene.txEnd)}
+                          </td>
+                          <td>{h.coding ? 'タンパク質コード' : '非コード'}</td>
+                          <ScoreCell score={dosage?.hi} />
+                          <ScoreCell score={dosage?.ts} />
+                          <td className="small">{exonText(h)}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
+              <p className="hint dosage-note">
+                HI score（Haploinsufficiency）・TS score（Triplosensitivity）は ClinGen Dosage
+                Sensitivity の評価です（{CLINGEN_DATE} 時点の一覧を同梱）。
+                {'3: 十分な根拠、2: 一定の根拠、1: わずかな根拠、0: 根拠なし、' +
+                  '30: 常染色体潜性の表現型に関連、40: 量感受性の可能性は低い、' +
+                  '未評価: ClinGen で未評価、—: ClinGen の一覧にない遺伝子'}
+              </p>
               <div className="downloads">
                 <button
                   type="button"
