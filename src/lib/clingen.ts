@@ -32,6 +32,12 @@ export function clingenDosage(
   return s && { hi: s[0], ts: s[1] };
 }
 
+/** ClinGen で HI・TS のどちらかのスコアが付いている（キュレーション済みの）遺伝子か */
+export function isDosageCurated(gene: string): boolean {
+  const d = gene ? clingenDosage(gene) : undefined;
+  return !!d && (d.hi !== null || d.ts !== null);
+}
+
 /** 表・TSV に出すスコアの文字列 */
 export function scoreLabel(score: string | null | undefined): string {
   if (score === undefined) return '—';

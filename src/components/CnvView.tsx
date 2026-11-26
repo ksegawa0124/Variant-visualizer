@@ -217,6 +217,10 @@ export function CnvDetails({ result, assemblyLabel, no }: Props) {
             <span className="swatch map-legend-out" /> 範囲外の遺伝子
           </li>
           <li>
+            <span className="swatch map-legend-cds map-legend-uncurated" /> 薄い色: ClinGen の HI / TS
+            score が登録されていない遺伝子
+          </li>
+          <li>
             <span className="map-legend-intron" aria-hidden="true">
               ›››
             </span>{' '}

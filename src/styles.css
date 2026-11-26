@@ -1497,6 +1497,11 @@ p.hint.panel {
   font-size: 0.9rem;
 }
 
+/* 図で ClinGen のスコアがない遺伝子を薄く描くのに合わせる（cnvmap.ts の UNCURATED_OPACITY） */
+.map-legend-uncurated {
+  opacity: 0.3;
+}
+
 .map-legend-out {
   background: var(--muted);
   border-color: transparent;

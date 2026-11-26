@@ -33,6 +33,7 @@ import {
   type RenderedMap,
   type Scale,
 } from './chrommap';
+import { clingenDosage, isDosageCurated, scoreLabel } from './clingen';
 import { CNV_INFO, exonText, RELATION_LABEL, type CnvRegion, type GeneHit } from './cnv';
 import type { Chromosome } from './ucsc';
 
@@ -59,6 +60,9 @@ export interface CnvMapOptions extends MapOptions {
   /** CNV 周辺の文字（種類・サイズ、座標、遺伝子名）と染色体上のバンド名の大きさ */
   fontSize?: CnvFontSize;
 }
+
+/** ClinGen の HI / TS スコアが登録されていない遺伝子を描くときの不透明度 */
+const UNCURATED_OPACITY = 0.3;
 
 /** ラベル付きで並べる段数の上限。超えた遺伝子はラベルなしで詰める */
 const MAX_LABEL_LANES = 10;
@@ -162,6 +166,12 @@ function geneTitle(h: GeneHit): string {
     `${formatRange(g.chrom, g.txStart, g.txEnd)}（${formatSpan(g.txEnd - g.txStart)}）`,
     `CNV との関係: ${RELATION_LABEL[h.relation]}`,
   ];
+  const d = g.gene ? clingenDosage(g.gene) : undefined;
+  lines.push(
+    isDosageCurated(g.gene)
+      ? `ClinGen: HI score ${scoreLabel(d?.hi)} / TS score ${scoreLabel(d?.ts)}`
+      : 'ClinGen: HI / TS score 未登録',
+  );
   if (h.exons) lines.push(`CNV と重なるエクソン: ${exonText(h)}`);
   return lines.join('\n');
 }
@@ -353,6 +363,9 @@ export function renderCnvMap(model: CnvMapModel, options: CnvMapOptions): Render
   for (const p of pack.placed) {
     const cy = laneTop[p.lane] + 8;
     const color = geneColor(p.hit, region, theme);
+    // ClinGen でスコアが付いていない遺伝子は、全体を薄くして区別する
+    const curated = isDosageCurated(p.hit.gene.gene);
+    if (!curated) body.push(`<g opacity="${UNCURATED_OPACITY}">`);
     drawGeneGlyph(body, p, cy, color, x, win.lo, win.hi);
     if (p.label) {
       const name = p.hit.gene.gene || p.hit.gene.accession;
@@ -368,6 +381,7 @@ export function renderCnvMap(model: CnvMapModel, options: CnvMapOptions): Render
         ),
       );
     }
+    if (!curated) body.push('</g>');
   }
   if (pack.placed.length === 0) {
     body.push(
@@ -422,7 +436,16 @@ export function renderCnvMap(model: CnvMapModel, options: CnvMapOptions): Render
       '範囲外の遺伝子',
       110,
     );
-    y = ly + 22;
+    // 2 行目: ClinGen のスコアの有無
+    const ly2 = ly + 20;
+    lx = LEFT;
+    body.push(
+      `<rect x="${lx}" y="${ly2 + 2}" width="16" height="8" style="fill:${theme.gene}" opacity="${UNCURATED_OPACITY}"/>`,
+    );
+    body.push(
+      text(lx + 22, ly2 + 9, '薄い色: ClinGen の HI / TS score が登録されていない遺伝子', theme.muted, 10),
+    );
+    y = ly2 + 22;
   }
 
   let head = '';
