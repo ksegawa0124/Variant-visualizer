@@ -11,6 +11,7 @@ import {
 } from '../lib/cnv';
 import { cytobandLabel, formatRange, formatSpan, PRINT_THEME, SCREEN_THEME } from '../lib/chrommap';
 import { CNV_FONT_SIZES, renderCnvMap, type CnvFontSize } from '../lib/cnvmap';
+import { clingenDosageUrl } from '../lib/clingen';
 import { downloadText } from '../lib/download';
 import { svgToCanvas } from '../lib/svgRaster';
 import { ucscBrowserUrl } from '../lib/ucsc';
@@ -230,7 +231,7 @@ export function CnvDetails({ result, assemblyLabel, no }: Props) {
             <h3>
               {no !== undefined ? `#${no} ` : ''}範囲に重なる遺伝子（{rows.length}）
             </h3>
-            <span className="field-hint">完全に含まれる遺伝子、ブレークポイントで切断される遺伝子の順（それぞれ位置の昇順）</span>
+            <span className="field-hint">完全に含まれる遺伝子、ブレークポイントで切断される遺伝子の順（それぞれ位置の昇順）。遺伝子名は ClinGen Dosage Sensitivity のページにリンクしています</span>
           </div>
 
           {rows.length === 0 ? (
@@ -254,19 +255,30 @@ export function CnvDetails({ result, assemblyLabel, no }: Props) {
                     {rows.map((h) => (
                       <tr key={h.gene.accession}>
                         <td className="strong">
-                          <a
-                            href={ucscBrowserUrl(
-                              assembly,
-                              h.gene.chrom,
-                              h.gene.txStart + 1,
-                              h.gene.txEnd,
-                            )}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title="UCSC Genome Browser で開く"
-                          >
-                            {h.gene.gene || h.gene.accession}
-                          </a>
+                          {h.gene.gene ? (
+                            <a
+                              href={clingenDosageUrl(h.gene.gene)}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="ClinGen Dosage Sensitivity で開く"
+                            >
+                              {h.gene.gene}
+                            </a>
+                          ) : (
+                            <a
+                              href={ucscBrowserUrl(
+                                assembly,
+                                h.gene.chrom,
+                                h.gene.txStart + 1,
+                                h.gene.txEnd,
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="UCSC Genome Browser で開く"
+                            >
+                              {h.gene.accession}
+                            </a>
+                          )}
                         </td>
                         <td className="mono small">{h.gene.accession}</td>
                         <td className="mono small">
