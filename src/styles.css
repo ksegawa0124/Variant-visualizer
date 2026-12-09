@@ -1558,7 +1558,55 @@ p.hint.panel {
 
 /* ClinGen の領域: 該当するスコアが 1〜3 の行を目立たせる */
 .region-table {
-  min-width: 60rem;
+  min-width: 48rem;
+  table-layout: fixed;
+}
+
+/* 列幅: 領域名とコメントに幅を取り、数値の列は詰める（見出しは折り返す） */
+.region-table th {
+  white-space: normal;
+  vertical-align: bottom;
+}
+
+.region-table .region-col-name {
+  width: 28%;
+}
+
+.region-table .region-col-score {
+  width: 4.5%;
+}
+
+.region-table .region-col-num {
+  width: 8.5%;
+}
+
+.region-table .region-col-disease {
+  width: 11%;
+}
+
+.region-table .region-col-comment {
+  width: 26.5%;
+}
+
+.region-table td.num {
+  font-family: var(--mono);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.region-table th.num {
+  text-align: right;
+}
+
+.region-table th.dosage {
+  text-align: center;
+}
+
+/* 領域名は長いので折り返す（.compare-table の先頭列の nowrap を打ち消す） */
+.region-table tbody td:first-child,
+.region-table td {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .region-table tr.region-evidence {

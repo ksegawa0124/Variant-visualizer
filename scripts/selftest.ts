@@ -12,7 +12,7 @@ import {
   parseCnvPosition,
 } from '../src/lib/cnv';
 import { parseGenBank } from '../src/lib/genbank';
-import { diseaseUrl, matchRegion, matchRegions, percent, regionsToTsv } from '../src/lib/regions';
+import { diseaseUrl, formatMb, matchRegion, matchRegions, percent, regionsToTsv } from '../src/lib/regions';
 import { parseHgvsC } from '../src/lib/hgvs';
 import { analyzeVariant } from '../src/lib/variant';
 
@@ -250,6 +250,9 @@ function testRegions(): void {
   check('境界ちょうどでも全体を含む', matchRegion({ ...loss, start: 1000, end: 2000 }, regions[0])?.relation, 'covers');
   check('割合の表示は切り上げ', percent(0.00001), '0.1%');
   check('100% 表示', percent(1), '100%');
+  check('Mb 表示（1 Mb 以上）', formatMb(2_186_666), '2.19');
+  check('Mb 表示（1 Mb 未満）', formatMb(7_201), '0.007');
+  check('Mb 表示（ごく短い）', formatMb(500), '<0.001');
   check('疾患 ID のリンク（OMIM）', diseaseUrl('OMIM:188400'), 'https://omim.org/entry/188400');
   check('疾患 ID のリンク（数字のみは OMIM）', diseaseUrl('188400'), 'https://omim.org/entry/188400');
 

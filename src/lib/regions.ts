@@ -150,6 +150,17 @@ export function percent(f: number): string {
   return `${v.toFixed(1)}%`;
 }
 
+/**
+ * 長さを Mb 単位の数値にする（単位は付けない）。
+ * 1 Mb 以上は小数 2 桁、それ未満は小数 3 桁。0.001 Mb 未満は "<0.001"。
+ */
+export function formatMb(bp: number): string {
+  const mb = bp / 1e6;
+  if (mb >= 1) return mb.toFixed(2);
+  if (mb < 0.001) return '<0.001';
+  return mb.toFixed(3);
+}
+
 /** 照合結果の要点（一覧表・概要に出す 1 行の説明） */
 export function hitNote(h: RegionHit, type: CnvType): string {
   const name = relevantScoreName(type);
@@ -182,8 +193,8 @@ const TSV_HEADER = [
   'TS score',
   '該当するスコア',
   'CNV との関係',
-  '重なり(bp)',
-  '領域の被覆率',
+  'Overlapしている長さ(bp)',
+  'Overlapしている割合',
   'CNV のうち重なる割合',
   '相互の重なり',
   'HI 疾患 ID',

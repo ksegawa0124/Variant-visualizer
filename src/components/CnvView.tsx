@@ -22,6 +22,7 @@ import {
   allRegionsToTsv,
   diseaseUrl,
   dosageRegions,
+  formatMb,
   hitNote,
   matchRegions,
   percent,
@@ -100,7 +101,7 @@ function RegionPanel({ result, no }: { result: CnvResult; no?: number }) {
     <section className="panel">
       <div className="panel-head">
         <h3>
-          {no !== undefined ? `#${no} ` : ''}重なる ClinGen の領域（{hits.length}）
+          {no !== undefined ? `#${no} ` : ''}関連する領域（{hits.length}）
         </h3>
         <span className="field-hint">
           反復性 CNV・症候群の領域など。{CNV_INFO[region.type].label} なので {scoreName} score
@@ -119,23 +120,30 @@ function RegionPanel({ result, no }: { result: CnvResult; no?: number }) {
         <>
           <div className="table-scroll gene-scroll">
             <table className="compare-table gene-table region-table">
+              <colgroup>
+                <col className="region-col-name" />
+                <col span={2} className="region-col-score" />
+                <col span={3} className="region-col-num" />
+                <col className="region-col-disease" />
+                <col className="region-col-comment" />
+              </colgroup>
               <thead>
                 <tr>
                   <th>領域</th>
-                  <th>位置</th>
-                  <th title="Haploinsufficiency score（ClinGen）">HI</th>
-                  <th title="Triplosensitivity score（ClinGen）">TS</th>
-                  <th>CNV との関係</th>
-                  <th title="領域のうち CNV が覆う割合">領域の被覆率</th>
-                  <th title="CNV のうち領域と重なる割合">CNV 側の割合</th>
+                  <th className="dosage" title="Haploinsufficiency score（ClinGen）">HI</th>
+                  <th className="dosage" title="Triplosensitivity score（ClinGen）">TS</th>
+                  <th className="num" title="ClinGen に登録されている領域のサイズ">領域の全長（Mb）</th>
+                  <th className="num" title="CNV と領域が重なっている長さ">Overlapしている長さ</th>
+                  <th className="num" title="領域の全長のうち、CNV と重なっている割合">Overlapしている割合</th>
                   <th>疾患</th>
-                  <th>要点</th>
+                  <th>コメント</th>
                 </tr>
               </thead>
               <tbody>
                 {hits.map((h) => {
                   const disease = region.type === 'loss' ? h.region.hiDisease : h.region.tsDisease;
                   const dUrl = disease ? diseaseUrl(disease) : null;
+                  const range = formatRange(h.region.chrom, h.region.start, h.region.end);
                   return (
                     <tr key={h.region.id} className={isEvidence(h.score) ? 'region-evidence' : undefined}>
                       <td>
@@ -143,22 +151,22 @@ function RegionPanel({ result, no }: { result: CnvResult; no?: number }) {
                           href={regionUrl(h.region.id)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          title={`${h.region.id} を開く`}
+                          title={`${h.region.id}（${range}）を開く`}
                           className="strong"
                         >
                           {h.region.name}
                         </a>
                         <div className="small mono">{h.region.id}</div>
                       </td>
-                      <td className="mono small">
-                        {formatRange(h.region.chrom, h.region.start, h.region.end)}
-                        {h.region.cytoband && <div>{h.region.cytoband}</div>}
-                      </td>
                       <ScoreCell score={h.region.hi} />
                       <ScoreCell score={h.region.ts} />
-                      <td className="small">{REGION_RELATION_LABEL[h.relation]}</td>
-                      <td>{percent(h.regionFraction)}</td>
-                      <td>{percent(h.cnvFraction)}</td>
+                      <td className="num" title={`${(h.region.end - h.region.start).toLocaleString('en-US')} bp`}>
+                        {formatMb(h.region.end - h.region.start)}
+                      </td>
+                      <td className="num" title={`${h.overlap.toLocaleString('en-US')} bp`}>
+                        {formatMb(h.overlap)} Mb
+                      </td>
+                      <td className="num">{percent(h.regionFraction)}</td>
                       <td className="small mono">
                         {disease ? (
                           dUrl ? (
