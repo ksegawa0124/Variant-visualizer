@@ -1556,6 +1556,22 @@ p.hint.panel {
   color: var(--muted);
 }
 
+/* ClinGen の領域: 該当するスコアが 1〜3 の行を目立たせる */
+.region-table {
+  min-width: 60rem;
+}
+
+.region-table tr.region-evidence {
+  background: var(--accent-weak);
+}
+
+.region-callout {
+  margin-top: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 6px;
+  background: var(--accent-weak);
+}
+
 /* 複数 CNV の結果: 1 件ごとに概要・図・遺伝子一覧をひとまとまりにして並べる */
 .cnv-block {
   display: flex;

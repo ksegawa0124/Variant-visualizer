@@ -18,6 +18,20 @@ import {
   scoreLabel,
 } from '../lib/clingen';
 import { downloadText } from '../lib/download';
+import {
+  allRegionsToTsv,
+  diseaseUrl,
+  dosageRegions,
+  hitNote,
+  matchRegions,
+  percent,
+  REGION_RELATION_LABEL,
+  regionDataDate,
+  regionsToTsv,
+  regionUrl,
+  relevantScoreName,
+  type RegionHit,
+} from '../lib/regions';
 import { svgToCanvas } from '../lib/svgRaster';
 import { ucscBrowserUrl } from '../lib/ucsc';
 import { ExportButtons } from './ExportButtons';
@@ -52,6 +66,12 @@ function ScoreCell({ score }: { score: string | null | undefined }) {
 
 const RELATION_ORDER = { contained: 0, left: 1, spans: 1, right: 1, outside: 2 } as const;
 
+/** CNV に重なる ClinGen の領域（リファレンスゲノムごとの同梱データと照合する） */
+function useRegionHits(result: CnvResult): RegionHit[] {
+  const { region, assembly } = result;
+  return useMemo(() => matchRegions(region, dosageRegions(assembly)), [region, assembly]);
+}
+
 function useCnvModel(result: CnvResult) {
   const { region, chromosome, window: win, genes } = result;
   const hits = useMemo(() => (genes ? classifyGenes(genes, region) : []), [genes, region]);
@@ -63,11 +83,131 @@ function useCnvModel(result: CnvResult) {
   return { hits, inside, model };
 }
 
+/** 該当するスコアが 1〜3（量感受性の根拠がある）か */
+function isEvidence(score: string | null): boolean {
+  return score === '1' || score === '2' || score === '3';
+}
+
+/** ClinGen の領域との照合結果 */
+function RegionPanel({ result, no }: { result: CnvResult; no?: number }) {
+  const { region, assembly } = result;
+  const hits = useRegionHits(result);
+  const date = regionDataDate(assembly);
+  const scoreName = relevantScoreName(region.type);
+  const stem = `CNV_${region.chrom}_${region.start + 1}-${region.end}_${CNV_INFO[region.type].label}_${assembly}`;
+
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h3>
+          {no !== undefined ? `#${no} ` : ''}重なる ClinGen の領域（{hits.length}）
+        </h3>
+        <span className="field-hint">
+          反復性 CNV・症候群の領域など。{CNV_INFO[region.type].label} なので {scoreName} score
+          を「該当するスコア」とし、その高い順に並べています
+        </span>
+      </div>
+
+      {!date ? (
+        <p className="hint warn">
+          ClinGen の領域データが取り込まれていません。<code>npm run update-clingen</code>{' '}
+          を実行してからビルドしてください。
+        </p>
+      ) : hits.length === 0 ? (
+        <p className="empty">この CNV に重なる ClinGen の領域はありません。</p>
+      ) : (
+        <>
+          <div className="table-scroll gene-scroll">
+            <table className="compare-table gene-table region-table">
+              <thead>
+                <tr>
+                  <th>領域</th>
+                  <th>位置</th>
+                  <th title="Haploinsufficiency score（ClinGen）">HI</th>
+                  <th title="Triplosensitivity score（ClinGen）">TS</th>
+                  <th>CNV との関係</th>
+                  <th title="領域のうち CNV が覆う割合">領域の被覆率</th>
+                  <th title="CNV のうち領域と重なる割合">CNV 側の割合</th>
+                  <th>疾患</th>
+                  <th>要点</th>
+                </tr>
+              </thead>
+              <tbody>
+                {hits.map((h) => {
+                  const disease = region.type === 'loss' ? h.region.hiDisease : h.region.tsDisease;
+                  const dUrl = disease ? diseaseUrl(disease) : null;
+                  return (
+                    <tr key={h.region.id} className={isEvidence(h.score) ? 'region-evidence' : undefined}>
+                      <td>
+                        <a
+                          href={regionUrl(h.region.id)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={`${h.region.id} を開く`}
+                          className="strong"
+                        >
+                          {h.region.name}
+                        </a>
+                        <div className="small mono">{h.region.id}</div>
+                      </td>
+                      <td className="mono small">
+                        {formatRange(h.region.chrom, h.region.start, h.region.end)}
+                        {h.region.cytoband && <div>{h.region.cytoband}</div>}
+                      </td>
+                      <ScoreCell score={h.region.hi} />
+                      <ScoreCell score={h.region.ts} />
+                      <td className="small">{REGION_RELATION_LABEL[h.relation]}</td>
+                      <td>{percent(h.regionFraction)}</td>
+                      <td>{percent(h.cnvFraction)}</td>
+                      <td className="small mono">
+                        {disease ? (
+                          dUrl ? (
+                            <a href={dUrl} target="_blank" rel="noopener noreferrer">
+                              {disease}
+                            </a>
+                          ) : (
+                            disease
+                          )
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td className="small">{hitNote(h, region.type)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="hint dosage-note">
+            ClinGen Dosage Sensitivity の領域キュレーション（{date} 時点の {assembly}{' '}
+            一覧を同梱）との位置の重なりです。病原性を判定するものではありません。「一部が重なる」領域は、
+            CNV がその領域の重要な部分（遺伝子や臨界領域）を含むかを個別に確認してください。
+          </p>
+          <div className="downloads">
+            <button
+              type="button"
+              className="ghost"
+              onClick={() =>
+                downloadText(regionsToTsv(hits, region.type), `${stem}_clingen_regions.tsv`, 'text/tab-separated-values')
+              }
+            >
+              領域の一覧を TSV で保存
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
 /** ページ上部の概要カード（種類・範囲・サイズ・含まれる遺伝子の数） */
 export function CnvSummary({ result, assemblyLabel, no }: Props) {
   const { region, chromosome } = result;
   const info = CNV_INFO[region.type];
   const { inside } = useCnvModel(result);
+  const regionHits = useRegionHits(result);
+  const evidence = regionHits.filter((h) => isEvidence(h.score));
   const len = region.end - region.start;
   const contained = inside.filter((h) => h.relation === 'contained');
   const cut = inside.filter((h) => h.relation !== 'contained');
@@ -124,7 +264,27 @@ export function CnvSummary({ result, assemblyLabel, no }: Props) {
           <dt>ブレークポイントで切断される遺伝子</dt>
           <dd>{result.genes ? `${cut.length}（うちタンパク質コード ${coding(cut)}）` : '—'}</dd>
         </div>
+        <div>
+          <dt>重なる ClinGen の領域</dt>
+          <dd>
+            {regionDataDate(result.assembly)
+              ? `${regionHits.length}（うち ${relevantScoreName(region.type)} score 1〜3: ${evidence.length}）`
+              : '—'}
+          </dd>
+        </div>
       </dl>
+
+      {evidence.length > 0 && (
+        <p className="summary-description region-callout">
+          {evidence.slice(0, 3).map((h) => (
+            <span key={h.region.id}>
+              <strong>{h.region.name}</strong> — {hitNote(h, region.type)}
+              <br />
+            </span>
+          ))}
+          {evidence.length > 3 && `ほか ${evidence.length - 3} 件`}
+        </p>
+      )}
     </section>
   );
 }
@@ -248,6 +408,8 @@ export function CnvDetails({ result, assemblyLabel, no }: Props) {
           　遺伝子は RefSeq Select（MANE Select を含む代表転写産物）のある遺伝子を表示しています。
         </p>
       </section>
+
+      <RegionPanel result={result} no={no} />
 
       {result.genes && (
         <section className="panel">
@@ -394,13 +556,20 @@ export function CnvOverview({
       entries.map((e) => {
         const r = e.result;
         const hits = r?.genes ? classifyGenes(r.genes, r.region).filter((h) => h.relation !== 'outside') : null;
-        return { entry: e, hits };
+        const regions = r ? matchRegions(r.region, dosageRegions(r.assembly)) : [];
+        return { entry: e, hits, regions };
       }),
     [entries],
   );
 
   const exportable = rows.filter(
-    (r): r is { entry: CnvEntryResult & { result: CnvResult }; hits: NonNullable<typeof r.hits> } =>
+    (
+      r,
+    ): r is {
+      entry: CnvEntryResult & { result: CnvResult };
+      hits: NonNullable<typeof r.hits>;
+      regions: RegionHit[];
+    } =>
       r.entry.result !== null && r.hits !== null,
   );
 
@@ -432,10 +601,11 @@ export function CnvOverview({
               <th>サイズ</th>
               <th>完全に含まれる遺伝子</th>
               <th>切断される遺伝子</th>
+              <th title="Loss は HI score、Gain は TS score が 1〜3 の領域のうち、最上位のもの">ClinGen の領域</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ entry, hits }) => {
+            {rows.map(({ entry, hits, regions }) => {
               const r = entry.result;
               const no = entry.index + 1;
               const go = () => jumpTo(no);
@@ -455,7 +625,7 @@ export function CnvOverview({
                     </td>
                     <td>{CNV_INFO[entry.input.type].label}</td>
                     <td className="mono small">{entry.input.position}</td>
-                    <td colSpan={4} className="cnv-row-error">
+                    <td colSpan={5} className="cnv-row-error">
                       図示できませんでした: {entry.error}
                     </td>
                   </tr>
@@ -479,6 +649,19 @@ export function CnvOverview({
                   <td>{formatSpan(r.region.end - r.region.start)}</td>
                   <td>{hits ? contained.length : '—'}</td>
                   <td>{hits ? cut.length : '—'}</td>
+                  <td className="small">
+                    {(() => {
+                      const top = regions.find((h) => isEvidence(h.score));
+                      if (!top) return regions.length > 0 ? `該当なし（重なり ${regions.length}）` : '—';
+                      const more = regions.filter((h) => isEvidence(h.score)).length - 1;
+                      return (
+                        <>
+                          <strong>{top.region.name}</strong>（{relevantScoreName(r.region.type)} {top.score}・
+                          {REGION_RELATION_LABEL[top.relation]}）{more > 0 && ` ほか ${more}`}
+                        </>
+                      );
+                    })()}
+                  </td>
                 </tr>
               );
             })}
@@ -506,6 +689,30 @@ export function CnvOverview({
             }
           >
             全 CNV の遺伝子リストを TSV で保存
+          </button>
+        </div>
+      )}
+
+      {rows.some((r) => r.regions.length > 0) && (
+        <div className="downloads">
+          <button
+            type="button"
+            className="ghost"
+            onClick={() =>
+              downloadText(
+                allRegionsToTsv(
+                  rows.flatMap((r) =>
+                    r.entry.result
+                      ? [{ no: r.entry.index + 1, region: r.entry.result.region, hits: r.regions }]
+                      : [],
+                  ),
+                ),
+                'CNV_clingen_regions_all.tsv',
+                'text/tab-separated-values',
+              )
+            }
+          >
+            全 CNV の ClinGen 領域を TSV で保存
           </button>
         </div>
       )}

@@ -29,6 +29,12 @@ jobs:
 
       - run: npm ci
 
+      # ClinGen の遺伝子・領域の一覧を最新にしてから同梱する。
+      # ClinGen に接続できないときは、リポジトリにある JSON のままビルドする
+      - name: ClinGen の一覧を更新
+        run: npm run update-clingen
+        continue-on-error: true
+
       - name: 型チェックとビルド
         run: npm run build
 

@@ -12,6 +12,7 @@ import {
   parseCnvPosition,
 } from '../src/lib/cnv';
 import { parseGenBank } from '../src/lib/genbank';
+import { diseaseUrl, matchRegion, matchRegions, percent, regionsToTsv } from '../src/lib/regions';
 import { parseHgvsC } from '../src/lib/hgvs';
 import { analyzeVariant } from '../src/lib/variant';
 
@@ -212,8 +213,49 @@ async function main(): Promise<void> {
   check('TSV: ヘッダ + 範囲内の遺伝子だけ', tsvLines.length, 2);
   check('TSV: CNV 列', tsvLines[1].split('\t').slice(0, 3).join(','), '1,Loss,chr1:1000-2000');
 
+  testRegions();
+
   console.log(`\n==== pass=${pass} fail=${fail} ====`);
   if (fail > 0) process.exit(1);
+}
+
+/** ClinGen の領域との照合（座標は 0-based・半開区間。データは架空の領域） */
+function testRegions(): void {
+  console.log('\nCNV と ClinGen の領域の照合');
+  const r = (id: string, start: number, end: number, hi: string | null, ts: string | null, chrom = 'chr1') => ({
+    id, name: id, cytoband: '', chrom, start, end, hi, ts,
+    hiDisease: '', tsDisease: '', evaluated: '',
+  });
+  const regions = [
+    r('A', 1000, 2000, '3', '1'), // CNV が全体を含む
+    r('B', 500, 5000, '40', '3'), // CNV を内側に含む
+    r('C', 2500, 4000, '2', '0'), // 一部だけ重なる
+    r('D', 4000, 6000, '3', '3'), // 隣接（重ならない）
+    r('E', 1000, 2000, '3', '3', 'chr2'), // 別の染色体
+  ];
+  const loss = { chrom: 'chr1', start: 900, end: 3000, type: 'loss' as const };
+  const hits = matchRegions(loss, regions);
+  check('重なる領域だけを返す', hits.map((h) => h.region.id).join(','), 'A,C,B');
+  check('Loss は HI を該当スコアにする', hits[0].score, '3');
+  check('全体を含む', hits[0].relation, 'covers');
+  check('一部が重なる', hits[1].relation, 'partial');
+  check('CNV が領域内に収まる', hits[2].relation, 'within');
+  check('領域の被覆率（C: 500/1500）', hits[1].regionFraction.toFixed(4), (500 / 1500).toFixed(4));
+  check('CNV 側の割合（C: 500/2100）', hits[1].cnvFraction.toFixed(4), (500 / 2100).toFixed(4));
+  check('相互の重なり = 小さいほう', hits[1].reciprocal, hits[1].cnvFraction);
+  check('半開区間の隣接は重ならない', matchRegion({ ...loss, end: 4000 }, regions[3]), null);
+
+  const gain = { ...loss, type: 'gain' as const };
+  check('Gain は TS の高い順', matchRegions(gain, regions).map((h) => `${h.region.id}${h.score}`).join(','), 'B3,A1,C0');
+  check('境界ちょうどでも全体を含む', matchRegion({ ...loss, start: 1000, end: 2000 }, regions[0])?.relation, 'covers');
+  check('割合の表示は切り上げ', percent(0.00001), '0.1%');
+  check('100% 表示', percent(1), '100%');
+  check('疾患 ID のリンク（OMIM）', diseaseUrl('OMIM:188400'), 'https://omim.org/entry/188400');
+  check('疾患 ID のリンク（数字のみは OMIM）', diseaseUrl('188400'), 'https://omim.org/entry/188400');
+
+  const tsv = regionsToTsv(hits, 'loss').trimEnd().split('\n');
+  check('領域 TSV: ヘッダ + 3 行', tsv.length, 4);
+  check('領域 TSV: 1-based の開始位置', tsv[1].split('\t')[4], '1001');
 }
 
 main().catch((e) => {

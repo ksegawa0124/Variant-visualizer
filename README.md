@@ -91,6 +91,15 @@ UCSC に接続できない場合は、メッセージと「再試行」ボタン
 - 図の下に、範囲に重なる遺伝子の一覧（位置・鎖・種類・CNV との関係・重なるエクソン）を表示します。
   **TSV で保存**でき、表計算ソフトにそのまま貼り付けられます。
 - 図は **PNG で保存・コピー**できます。「UCSC Genome Browser で開く」リンクで同じ範囲を UCSC 上で確認できます。
+- **ClinGen の領域との照合**: 反復性 CNV や微細欠失・重複症候群などの ClinGen Dosage Sensitivity の
+  領域キュレーションと照合し、重なる領域を一覧にします。Loss は HI score、Gain は TS score を
+  「該当するスコア」とし、その高い順に並べます。領域ごとに次を示します。
+  - CNV との関係（領域全体を含む／CNV が領域内に収まる／一部が重なる）
+  - 領域の被覆率（領域のうち CNV が覆う割合）と、CNV のうち領域と重なる割合
+  - HI / TS の疾患 ID（MONDO・OMIM へのリンク）と、ClinGen の領域ページへのリンク
+
+  該当するスコアが 1〜3 の領域は概要カードと CNV の一覧表にも表示し、照合結果は TSV で保存できます。
+  照合は選んだリファレンスゲノム（GRCh38 / GRCh37）の座標で行います。
 - 終了位置が染色体の長さを超える場合は、リファレンスゲノムの取り違えを疑うメッセージを表示します。
 - **複数の CNV** を入力したときは、先頭に CNV の一覧表（種類・位置・バンド・サイズ・含まれる遺伝子数）を表示し、
   行を選ぶとその CNV の図へ移動します。図と遺伝子一覧は CNV ごとに番号（#1, #2, …）を付けて並べます。
@@ -163,7 +172,9 @@ UCSC に接続できない場合は、メッセージと「再試行」ボタン
 - 5′UTR に生じた uORF/uAUG など、翻訳制御への影響は評価しません。
 - 「染色体上の位置」のエクソン構造は UCSC の RefSeq アライメントに基づきます。UCSC に参照配列が載っていない場合は、バンドとバリアント位置のみを表示します。
 - CNV の遺伝子は、RefSeq Select（MANE Select を含む代表転写産物）が登録されている遺伝子を、遺伝子ごとに 1 転写産物で表示します。代表転写産物を持たない遺伝子や、転写産物ごとの違いは扱いません。
-- CNV の図示は位置と遺伝子の重なりを示すだけで、病原性・遺伝子量感受性・コピー数（ヘテロ/ホモなど）の評価はしません。
+- CNV の図示と ClinGen の領域との照合は位置の重なりを示すだけで、病原性・コピー数（ヘテロ/ホモなど）の評価はしません。
+  「一部が重なる」領域では、CNV が領域内の重要な遺伝子や臨界領域を含むかを個別に確認してください。
+- ClinGen の一覧はビルド時に同梱したものです（GitHub Pages へのデプロイ時に自動で更新します）。座標が未確定（`tbd`）の領域は照合の対象外です。
 - 転写産物 1 本に対する解析です。選択的スプライシングによる他のアイソフォームへの影響は扱いません。
 - HGVS.p は本ツールが配列比較から生成した**予測**であり、括弧付き（`p.(...)`）で表記しています。
 
@@ -201,6 +212,8 @@ src/
     chrommap.ts  染色体上の位置の SVG 生成（画面と PNG で共通）
     cnv.ts       CNV の入力解析・表示範囲（前後 5%）・遺伝子との位置関係
     cnvmap.ts    CNV の位置と周辺の遺伝子の SVG 生成（画面と PNG で共通）
+    clingen.ts   ClinGen の遺伝子ごとの HI / TS スコア
+    regions.ts   CNV と ClinGen の領域の照合（重なり・被覆率・並べ替え・TSV）
     svgRaster.ts SVG → PNG 変換
     fasta.ts     FASTA テキストの組み立て
     download.ts  ファイル保存の共通処理
@@ -234,3 +247,4 @@ src/
 - [NCBI Variation Services](https://api.ncbi.nlm.nih.gov/variation/v0/)（HGVS ↔ ゲノム座標の変換）
 - [UCSC Genome Browser REST API](https://genome.ucsc.edu/goldenPath/help/api.html)（染色体のバンド、RefSeq 遺伝子のエクソン構造、CNV 範囲内の遺伝子）
 - [MANE](https://www.ncbi.nlm.nih.gov/refseq/MANE/)（代表転写産物の選定）
+- [ClinGen Dosage Sensitivity](https://search.clinicalgenome.org/kb/gene-dosage)（遺伝子・領域の HI / TS スコア。CC0 1.0。`npm run update-clingen` で取り込み）
