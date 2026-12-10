@@ -52,6 +52,15 @@ const EXAMPLES: ExampleSet[] = [
     variants: [{ gene: 'TSC2', variant: 'c.5238_5255del' }],
   },
   {
+    label: 'DMD エクソン単位の欠失・重複',
+    note: 'in-frame / out-of-frame の判定（エクソン 45 欠失・45〜47 欠失・44 重複）',
+    variants: [
+      { gene: 'DMD', variant: 'exon45del' },
+      { gene: 'DMD', variant: 'exon45-47del' },
+      { gene: 'DMD', variant: 'exon44dup' },
+    ],
+  },
+  {
     label: 'DMD c.4918_4919dup',
     note: '重複によるフレームシフト',
     variants: [{ gene: 'DMD', variant: 'c.4918_4919dup' }],
@@ -265,6 +274,9 @@ export function VariantForm({ value, onChange, onSubmit, busy }: Props) {
       <p className="form-note">
         対応するバリアント型: 置換 (c.76A&gt;T) / 欠失 (c.76del, c.76_78del) / 重複 (c.76dup) / 挿入
         (c.76_77insG) / 欠失挿入 (c.76_78delinsAC) / 逆位 (c.76_78inv)
+        <br />
+        エクソン単位の欠失・重複（in-frame / out-of-frame を判定）: exon45del / exon45-47dup /
+        c.6439-?_6614+?del / c.(6438+1_6439-1)_(6614+1_6615-1)del
       </p>
     </form>
   );

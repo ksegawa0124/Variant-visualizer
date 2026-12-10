@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { CONSEQUENCE_INFO, type VariantAnalysis } from '../lib/variant';
+import {
+  CONSEQUENCE_INFO,
+  EXON_FRAME_INFO,
+  exonRangeText,
+  type ExonLevelChange,
+  type VariantAnalysis,
+} from '../lib/variant';
 import { variantColor, variantTag } from '../lib/palette';
 import type { Assembly, GenomicMapping } from '../lib/ncbi';
 
@@ -40,6 +46,81 @@ function CopyButton({ text, label }: { text: string; label: string }) {
   );
 }
 
+/** エクソン単位の欠失・重複: 対象のエクソンと、読み枠の判定の根拠（塩基数と 3 で割った余り） */
+function ExonLevelPanel({ x }: { x: ExonLevelChange }) {
+  const what = x.kind === 'deletion' ? '欠失' : '重複';
+  const remainder = x.length % 3;
+  const frame = EXON_FRAME_INFO[x.frame];
+  return (
+    <div className="exon-level" aria-label={`エクソン単位の${what}`}>
+      <div className="exon-level-head">
+        <h3>エクソン単位の{what}</h3>
+        <span className={`badge severity-${frame.severity}`}>{frame.label}</span>
+      </div>
+      <dl className="summary-meta exon-level-meta">
+        <div>
+          <dt>対象のエクソン</dt>
+          <dd>
+            {exonRangeText(x)}（{x.exons.length} 個 / 全 {x.exonTotal} エクソン）
+          </dd>
+        </div>
+        <div>
+          <dt>{what}する塩基数</dt>
+          <dd>
+            {x.length.toLocaleString('en-US')} bp（うち CDS {x.codingLength.toLocaleString('en-US')} bp）
+          </dd>
+        </div>
+        <div>
+          <dt>3 で割った余り</dt>
+          <dd>
+            {remainder}
+            <span className="muted">
+              {' '}
+              （{x.length} = 3 × {Math.floor(x.length / 3)}
+              {remainder ? ` + ${remainder}` : ''}）
+            </span>
+          </dd>
+        </div>
+      </dl>
+      <div className="table-scroll exon-level-scroll">
+        <table className="compare-table exon-level-table">
+          <thead>
+            <tr>
+              <th>エクソン</th>
+              <th>c. 位置</th>
+              <th className="num">長さ (bp)</th>
+              <th className="num" title="エクソンの長さを 3 で割った余り。合計の余りが 0 なら in-frame">
+                3 で割った余り
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {x.exons.map((e) => (
+              <tr key={e.number}>
+                <td>エクソン {e.number}</td>
+                <td className="mono">
+                  c.{e.cStart}_{e.cEnd}
+                </td>
+                <td className="num">{e.length.toLocaleString('en-US')}</td>
+                <td className="num">{e.length % 3}</td>
+              </tr>
+            ))}
+          </tbody>
+          {x.exons.length > 1 && (
+            <tfoot>
+              <tr>
+                <td colSpan={2}>合計</td>
+                <td className="num">{x.length.toLocaleString('en-US')}</td>
+                <td className="num">{remainder}</td>
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </div>
+    </div>
+  );
+}
+
 export function SummaryHeader({
   analysis,
   assembly,
@@ -72,6 +153,14 @@ export function SummaryHeader({
       </div>
 
       <div className="summary-badges">
+        {analysis.exonLevel && (
+          <span
+            className={`badge severity-${EXON_FRAME_INFO[analysis.exonLevel.frame].severity}`}
+            title="エクソン単位の欠失・重複による読み枠の判定"
+          >
+            {EXON_FRAME_INFO[analysis.exonLevel.frame].short}
+          </span>
+        )}
         <span className={`badge severity-${info.severity}`}>{info.label}</span>
         <span className="badge protein" title="予測されるタンパク質レベルの変化">
           {analysis.hgvsP}
@@ -85,6 +174,8 @@ export function SummaryHeader({
 
       {/* 2. バリアントの簡易な説明 */}
       <p className="summary-description">{analysis.description}</p>
+
+      {analysis.exonLevel && <ExonLevelPanel x={analysis.exonLevel} />}
 
       <dl className="summary-meta">
         <div>
@@ -120,7 +211,11 @@ export function SummaryHeader({
         <div>
           <dt>位置</dt>
           <dd>
-            {analysis.exonNumber ? `エクソン ${analysis.exonNumber}` : '—'}
+            {analysis.exonLevel
+              ? exonRangeText(analysis.exonLevel)
+              : analysis.exonNumber
+                ? `エクソン ${analysis.exonNumber}`
+                : '—'}
             {analysis.codonNumber ? ` / コドン ${analysis.codonNumber}` : ''}
           </dd>
         </div>

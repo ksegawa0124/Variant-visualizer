@@ -232,6 +232,48 @@ function toHgvsG(spdi: Spdi, chromosome?: string): string {
 }
 
 /**
+ * エクソン単位の欠失・重複のゲノム座標を求める。
+ * NCBI はイントロン内の位置を照会できないため、両端のアンカー（エクソン上の塩基）を 1 塩基置換として照会し、
+ * 転写の向きに合わせてイントロン方向のオフセットを足し引きする。
+ * ブレークポイントが不確定な側は "(?_123)" / "(456_?)" の形で表す。
+ */
+export async function fetchExonSpanMapping(
+  accession: string,
+  breakpoints: ReadonlyArray<{ c: string; base: string; offset: number; unknown: boolean }>,
+  op: 'del' | 'dup',
+  assembly: Assembly,
+  signal?: AbortSignal,
+): Promise<GenomicMapping | null> {
+  const [a, b] = breakpoints;
+  const probe = (p: { c: string; base: string }) =>
+    fetchGenomicMapping(`${accession}:c.${p.c}${p.base}>${p.base === 'A' ? 'C' : 'A'}`, assembly, signal);
+  const [ga, gb] = await Promise.all([probe(a), probe(b)]);
+  if (!ga || !gb || ga.sequenceId !== gb.sequenceId || ga.start === gb.start) return null;
+
+  // 転写の向き（+1: ゲノムと同じ向き、-1: 逆向き）
+  const strand = gb.start > ga.start ? 1 : -1;
+  const points = [
+    { g: ga.start + strand * a.offset, unknown: a.unknown },
+    { g: gb.start + strand * b.offset, unknown: b.unknown },
+  ].sort((x, y) => x.g - y.g);
+  const [lo, hi] = points;
+  const left = lo.unknown ? `(?_${lo.g})` : `${lo.g}`;
+  const right = hi.unknown ? `(${hi.g}_?)` : `${hi.g}`;
+  const label = ga.chromosome ? `${ga.sequenceId}(chr${ga.chromosome})` : ga.sequenceId;
+  return {
+    assembly,
+    sequenceId: ga.sequenceId,
+    chromosome: ga.chromosome,
+    position: lo.g,
+    start: lo.g,
+    end: hi.g,
+    deleted: '',
+    inserted: '',
+    hgvsG: `${label}:g.${left}_${right}${op}`,
+  };
+}
+
+/**
  * HGVS c. 記法からゲノム座標を取得する（表示用の付加情報）。
  * 失敗しても解析自体は続行できるよう、呼び出し側で null を許容すること。
  */

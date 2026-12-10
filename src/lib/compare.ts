@@ -5,7 +5,7 @@
 
 import { variantColor, variantTag } from './palette';
 import type { GenomicMapping } from './ncbi';
-import { CONSEQUENCE_INFO, type VariantAnalysis } from './variant';
+import { CONSEQUENCE_INFO, EXON_FRAME_INFO, exonRangeText, type VariantAnalysis } from './variant';
 
 /** 入力 1 件分の解析結果（失敗した場合も行として残す） */
 export interface EntryResult {
@@ -57,6 +57,7 @@ function proteinText(a: VariantAnalysis): string {
 }
 
 function locationText(a: VariantAnalysis): string {
+  if (a.exonLevel) return exonRangeText(a.exonLevel);
   const parts: string[] = [];
   if (a.exonNumber) parts.push(`エクソン ${a.exonNumber}`);
   if (a.codonNumber) parts.push(`コドン ${a.codonNumber}`);
@@ -95,7 +96,7 @@ export function buildComparisonRows(entries: EntryResult[]): ComparisonRow[] {
       gene: a.transcript.gene,
       accession: a.transcript.accession,
       hgvsC: a.parsed.normalized,
-      consequence: info.label,
+      consequence: a.exonLevel ? `${info.label}（${EXON_FRAME_INFO[a.exonLevel.frame].short}）` : info.label,
       severity: info.severity,
       hgvsP: a.hgvsP,
       location: locationText(a),

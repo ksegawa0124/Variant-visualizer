@@ -13,6 +13,7 @@ import { CnvBlock, CnvOverview } from './components/CnvView';
 import { HgvsError, parseHgvsC } from './lib/hgvs';
 import { GenBankError, type TranscriptRecord } from './lib/genbank';
 import {
+  fetchExonSpanMapping,
   fetchGenomicMapping,
   fetchTranscript,
   findManeSelect,
@@ -216,8 +217,16 @@ export default function App() {
     );
     for (const entry of entries) {
       if (!entry.analysis) continue;
-      const hgvs = `${entry.analysis.transcript.accession}:${entry.analysis.parsed.normalized}`;
-      const genomic = await fetchGenomicMapping(hgvs, assembly).catch(() => null);
+      const { transcript, parsed, exonLevel } = entry.analysis;
+      const genomic = await (exonLevel
+        ? fetchExonSpanMapping(
+            transcript.accession,
+            exonLevel.breakpoints,
+            exonLevel.kind === 'deletion' ? 'del' : 'dup',
+            assembly,
+          )
+        : fetchGenomicMapping(`${transcript.accession}:${parsed.normalized}`, assembly)
+      ).catch(() => null);
       if (id !== requestId.current) return;
       setResults((prev) =>
         prev === null

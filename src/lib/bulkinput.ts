@@ -21,8 +21,11 @@ const ACCESSION = /^[A-Z]{2}_\d+(?:\.\d+)?$/;
 const VARIANT_LIKE = /^[cngmrp]\./i;
 
 function looksLikeVariant(token: string): boolean {
-  return VARIANT_LIKE.test(token) || /[>=]|del|dup|ins|inv/i.test(token);
+  return VARIANT_LIKE.test(token) || /[>=]|del|dup|ins|inv|欠失|重複/i.test(token);
 }
+
+/** "exon 45 - 47 del" のように空白を挟んだエクソン単位の記載を 1 語（exon45-47del）にまとめる */
+const EXON_SPACED = /(exons?|ex|エクソン)\s*(\d+)(?:\s*([-_~〜–])\s*(\d+))?\s*(del|dup|欠失|重複)/gi;
 
 export function parseBulkVariants(text: string): BulkEntry[] {
   const out: BulkEntry[] = [];
@@ -30,7 +33,11 @@ export function parseBulkVariants(text: string): BulkEntry[] {
   let lastAccession = '';
 
   for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
+    const line = raw
+      .trim()
+      .replace(EXON_SPACED, (_m, ex: string, a: string, sep: string | undefined, b: string | undefined, op: string) =>
+        `${ex}${a}${b ? `${sep}${b}` : ''}${op}`,
+      );
     if (line === '' || line.startsWith('#')) continue;
 
     const prefixed = PREFIXED.exec(line);

@@ -9,7 +9,9 @@ export type CRegion = 'utr5' | 'cds' | 'utr3';
 export interface CPosition {
   region: CRegion;
   base: number;
+  /** イントロン内の位置。"+?" / "-?"（距離が不明）のときは ±1 とし、offsetUnknown を立てる */
   offset: number;
+  offsetUnknown?: boolean;
   raw: string;
 }
 
@@ -36,11 +38,18 @@ export interface ParsedVariant {
   accessionHint?: string;
   /** 入力に含まれていた遺伝子名（例: BRCA1） */
   geneHint?: string;
+  /**
+   * エクソン番号で指定された欠失・重複（例: exon3-5del）。
+   * start / end は仮の値で、参照配列を取得したあとエクソンの位置に置き換える。
+   */
+  exonRange?: { first: number; last: number };
+  /** ブレークポイントが不確定（"?" や "(212+1_213-1)" の形）で指定された */
+  uncertain?: boolean;
 }
 
 export class HgvsError extends Error {}
 
-const POS_RE = /^(\*?)(-?\d+)([+-]\d+)?/;
+const POS_RE = /^(\*?)(-?\d+)([+-](?:\d+|\?))?/;
 
 function parsePosition(text: string): { pos: CPosition; rest: string } {
   const m = POS_RE.exec(text);
@@ -56,11 +65,13 @@ function parsePosition(text: string): { pos: CPosition; rest: string } {
     throw new HgvsError('c.0 という位置は存在しません（CDS は c.1 から始まります）。');
   }
   const region: CRegion = star === '*' ? 'utr3' : base < 0 ? 'utr5' : 'cds';
+  const offsetUnknown = offsetStr?.endsWith('?') ?? false;
   return {
     pos: {
       region,
       base,
-      offset: offsetStr ? parseInt(offsetStr, 10) : 0,
+      offset: !offsetStr ? 0 : offsetUnknown ? (offsetStr[0] === '-' ? -1 : 1) : parseInt(offsetStr, 10),
+      ...(offsetUnknown ? { offsetUnknown: true } : {}),
       raw: full,
     },
     rest: text.slice(full.length),
@@ -69,13 +80,57 @@ function parsePosition(text: string): { pos: CPosition; rest: string } {
 
 export function formatPosition(p: CPosition): string {
   const head = p.region === 'utr3' ? `*${p.base}` : `${p.base}`;
-  const tail = p.offset === 0 ? '' : p.offset > 0 ? `+${p.offset}` : `${p.offset}`;
+  const tail =
+    p.offset === 0
+      ? ''
+      : p.offsetUnknown
+        ? p.offset > 0
+          ? '+?'
+          : '-?'
+        : p.offset > 0
+          ? `+${p.offset}`
+          : `${p.offset}`;
   return head + tail;
 }
 
 function samePosition(a: CPosition, b: CPosition): boolean {
-  return a.region === b.region && a.base === b.base && a.offset === b.offset;
+  return (
+    a.region === b.region &&
+    a.base === b.base &&
+    a.offset === b.offset &&
+    !!a.offsetUnknown === !!b.offsetUnknown
+  );
 }
+
+/**
+ * 不確定な範囲 "(212+1_213-1)" / "(?_-245)" / "(*100_?)" を読む。
+ * 欠失・重複の内側（変化した領域に近い側）の位置を返す: 開始側なら後ろ、終了側なら前の位置。
+ */
+function parseUncertain(text: string, side: 'start' | 'end'): { pos: CPosition; rest: string } | null {
+  if (!text.startsWith('(')) return null;
+  const close = text.indexOf(')');
+  if (close < 0) throw new HgvsError(`括弧が閉じていません: "${text}"`);
+  const inner = text.slice(1, close);
+  const parts = inner.split('_');
+  if (parts.length !== 2) {
+    throw new HgvsError(`不確定な位置は "(212+1_213-1)" の形で指定してください: "(${inner})"`);
+  }
+  const pick = side === 'start' ? parts[1] : parts[0];
+  if (pick === '?') {
+    throw new HgvsError(`不確定な位置 "(${inner})" の${side === 'start' ? '後ろ' : '前'}側には位置を指定してください。`);
+  }
+  for (const p of parts) {
+    if (p === '?') continue;
+    const { rest } = parsePosition(p);
+    if (rest) throw new HgvsError(`位置の記載を解釈できません: "${p}"`);
+  }
+  const { pos } = parsePosition(pick);
+  // 括弧の範囲のどこかにブレークポイントがある（イントロン内なら距離は不明）
+  return { pos: pos.offset !== 0 ? { ...pos, offsetUnknown: true } : pos, rest: text.slice(close + 1) };
+}
+
+/** エクソン番号での指定: exon3del / exon3-5del / ex3_5dup / エクソン3-5欠失 */
+const EXON_RE = /^(?:exons?|ex|エクソン)(\d+)(?:[-_~〜–](?:exon|ex|エクソン)?(\d+))?(del|dup|欠失|重複)$/i;
 
 function assertBases(seq: string, label: string): string {
   const up = seq.toUpperCase();
@@ -122,14 +177,41 @@ export function parseHgvsC(input: string): ParsedVariant {
     text = text.slice(typeMatch[0].length);
   }
 
-  const { pos: start, rest } = parsePosition(text);
+  const exonMatch = typeMatch ? null : EXON_RE.exec(text);
+  if (exonMatch) {
+    const first = parseInt(exonMatch[1], 10);
+    const last = exonMatch[2] ? parseInt(exonMatch[2], 10) : first;
+    if (first < 1 || last < 1) throw new HgvsError('エクソン番号は 1 以上で指定してください。');
+    if (last < first) {
+      throw new HgvsError(`エクソンの範囲は小さい番号から指定してください（例: exon${last}-${first}del）。`);
+    }
+    const kind = /del|欠失/i.test(exonMatch[3]) ? 'deletion' : 'duplication';
+    const placeholder: CPosition = { region: 'cds', base: 1, offset: 0, raw: '' };
+    const range = first === last ? `${first}` : `${first}-${last}`;
+    return {
+      kind,
+      start: placeholder,
+      end: placeholder,
+      normalized: `exon${range}${kind === 'deletion' ? 'del' : 'dup'}`,
+      accessionHint,
+      geneHint,
+      exonRange: { first, last },
+      uncertain: true,
+    };
+  }
+
+  const startU = parseUncertain(text, 'start');
+  const { pos: start, rest } = startU ?? parsePosition(text);
   let end = start;
   let body = rest;
+  let uncertain = !!startU || !!start.offsetUnknown;
 
   if (body.startsWith('_')) {
-    const parsed = parsePosition(body.slice(1));
+    const endU = parseUncertain(body.slice(1), 'end');
+    const parsed = endU ?? parsePosition(body.slice(1));
     end = parsed.pos;
     body = parsed.rest;
+    uncertain ||= !!endU || !!end.offsetUnknown;
   }
 
   const normalizedRange =
@@ -146,8 +228,16 @@ export function parseHgvsC(input: string): ParsedVariant {
     normalized: `c.${normalizedRange}${suffix}`,
     accessionHint,
     geneHint,
+    ...(uncertain ? { uncertain: true } : {}),
     ...extra,
   });
+
+  // 不確定な位置は、エクソン単位の欠失・重複の記載にだけ使う
+  if (uncertain && !/^(del|dup)/.test(body)) {
+    throw new HgvsError(
+      '不確定な位置（"?" や括弧）は、エクソン単位の欠失・重複（例: c.213-?_317+?del）でのみ指定できます。',
+    );
+  }
 
   // 置換: 68A>T
   const sub = /^([ACGTUacgtu])>([ACGTUacgtu])$/.exec(body);

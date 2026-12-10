@@ -14,6 +14,7 @@ import {
 import { parseGenBank } from '../src/lib/genbank';
 import { diseaseUrl, formatMb, matchRegion, matchRegions, percent, regionsToTsv } from '../src/lib/regions';
 import { parseHgvsC } from '../src/lib/hgvs';
+import { parseBulkVariants } from '../src/lib/bulkinput';
 import { analyzeVariant } from '../src/lib/variant';
 
 const ACCESSION = 'NM_007294.4';
@@ -213,10 +214,66 @@ async function main(): Promise<void> {
   check('TSV: ヘッダ + 範囲内の遺伝子だけ', tsvLines.length, 2);
   check('TSV: CNV 列', tsvLines[1].split('\t').slice(0, 3).join(','), '1,Loss,chr1:1000-2000');
 
+  testExonLevel(tx);
   testRegions();
 
   console.log(`\n==== pass=${pass} fail=${fail} ====`);
   if (fail > 0) process.exit(1);
+}
+
+/** エクソン単位の欠失・重複（BRCA1 NM_007294.4: CDS は c.1 = 転写産物の 114 番目、エクソンは 23 個） */
+function testExonLevel(tx: ReturnType<typeof parseGenBank>): void {
+  console.log('\nエクソン単位の欠失・重複');
+  const run = (v: string) => analyzeVariant(tx, parseHgvsC(v));
+
+  // [入力, 読み枠, consequence, HGVS.p（空なら確認しない）, 正規化した HGVS.c（空なら確認しない）]
+  const cases: Array<[string, string, string, string, string]> = [
+    // エクソン 3（c.81_134, 54 bp）は in-frame だが、つなぎ目に終止コドンが生じる
+    ['exon3del', 'in_frame', 'nonsense', 'p.(Cys27Ter)', 'c.(80+1_81-1)_(134+1_135-1)del'],
+    ['c.135-?_212+?del', 'in_frame', 'inframe_deletion', 'p.(Phe46_Arg71del)', 'c.(134+1_135-1)_(212+1_213-1)del'],
+    ['c.(134+1_135-1)_(212+1_213-1)del', 'in_frame', 'inframe_deletion', 'p.(Phe46_Arg71del)', ''],
+    ['c.81-1500_134+2000del', 'in_frame', 'nonsense', '', 'c.81-1500_134+2000del'],
+    ['c.80+500_135-300del', 'in_frame', 'nonsense', '', ''], // 前後のイントロンからエクソン 3 を含む
+    ['エクソン3-5欠失', 'out_of_frame', 'nonsense', '', ''],
+    ['exon22dup', 'out_of_frame', 'frameshift', '', ''],
+    // 開始コドンのあるエクソン 2 の重複: 元の開始コドンは残り、99 bp が in-frame で挿入される
+    ['exon2dup', 'in_frame', 'inframe_insertion', '', ''],
+    ['exon1del', 'utr', 'utr5', 'p.(=)', 'c.(?_-113)_(-20+1_-19-1)del'],
+    ['exon2del', 'start_codon', 'start_loss', 'p.(Met1?)', ''],
+    ['exon23del', 'stop_codon', 'stop_loss', 'p.?', ''],
+    ['exon23dup', 'undetermined', 'utr3', 'p.(=)', ''],
+  ];
+  for (const [v, frame, consequence, hgvsP, normalized] of cases) {
+    const a = run(v);
+    check(`${v}: 読み枠`, a.exonLevel?.frame, frame);
+    check(`${v}: consequence`, a.consequence, consequence);
+    if (hgvsP) check(`${v}: HGVS.p`, a.hgvsP, hgvsP);
+    if (normalized) check(`${v}: HGVS.c`, a.parsed.normalized, normalized);
+  }
+  check('exon2dup: タンパク質長 1863 → 1896', run('exon2dup').altProtein.replace(/\*$/, '').length, 1896);
+  check('exon3-5del: 合計 221 bp', run('exon3-5del').exonLevel?.length, 221);
+  check('不確定な側のゲノム座標用アンカー', run('exon3del').exonLevel?.breakpoints.map((b) => `${b.c}${b.unknown ? '?' : ''}`).join(','), '81?,134?');
+  check('既知のブレークポイントはオフセットを保つ', run('c.81-1500_134+2000del').exonLevel?.breakpoints.map((b) => `${b.c}${b.offset}`).join(','), '81-1500,1342000');
+
+  // エクソンを丸ごと含まない範囲は、これまでどおりイントロンのバリアントとして扱う
+  check('エクソン内にブレークポイント → 従来の解析', run('c.80_100+5del').exonLevel, undefined);
+  let error = '';
+  try {
+    run('exon24del');
+  } catch (e) {
+    error = (e as Error).message;
+  }
+  check('存在しないエクソン番号はエラー', error.includes('1〜23'), true);
+  error = '';
+  try {
+    run('c.(?_80)_100del');
+  } catch (e) {
+    error = (e as Error).message;
+  }
+  check('エクソン全体を含まない不確定な記載はエラー', error.includes('不確定な位置'), true);
+
+  const bulk = parseBulkVariants('DMD exon 45 - 47 del\nBRCA1 エクソン 3 欠失');
+  check('まとめて入力: 空白を含むエクソンの記載', bulk.map((b) => `${b.gene} ${b.variant}`).join(' / '), 'DMD exon45-47del / BRCA1 エクソン3欠失');
 }
 
 /** ClinGen の領域との照合（座標は 0-based・半開区間。データは架空の領域） */
